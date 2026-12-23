@@ -25,9 +25,9 @@ logging.basicConfig(
 )
 
 if not TOKEN:
-    raise SystemExit("BOT_TOKEN is not set")
+    raise SystemExit("BOT_TOKEN не задан! Проверь .env или настройки окружения на bothost")
 if not WEBAPP_URL.startswith("https://"):
-    raise SystemExit("WEBAPP_URL must start with https://")
+    raise SystemExit("WEBAPP_URL должен начинаться с https:// — проверь .env")
 
 bot = Bot(
     token=TOKEN,
@@ -48,9 +48,10 @@ def menu_keyboard() -> InlineKeyboardMarkup:
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
     await message.answer(
-        "Генератор красивых номеров РФ\n\n"
-        "Крути номера, выбивай редкие, открывай кейсы и собирай телефоны.\n"
-        "Нажимай «Играть» ниже.",
+        "<b>Генератор красивых номеров РФ</b>\n\n"
+        "Крути номера, выбивай редкие, собирай телефоны.\n"
+        "Редкий номер = дорогое resale.\n\n"
+        "Нажимай «Играть»",
         reply_markup=menu_keyboard(),
     )
 
@@ -58,10 +59,10 @@ async def cmd_start(message: Message):
 @dp.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "Крутка стоит 100 игровых рублей.\n"
-        "Редкий номер дороже в продаже.\n"
-        "Кейсы дают телефоны — они повышают удачу.\n"
-        "Сложные задания дают баксы для улучшений.",
+        "Крутка стоит 100 ₽ (внутриигровых).\n"
+        "Чем реже номер — тем выше цена продажи.\n"
+        "Сложные задания дают ₿ — на улучшения.\n"
+        "Профиль, топ игроков и задания — в меню.",
         reply_markup=menu_keyboard(),
     )
 
@@ -69,7 +70,7 @@ async def cmd_help(message: Message):
 @dp.callback_query()
 async def any_callback(callback):
     await callback.message.answer(
-        "Крутка — 100 ₽. Удачи!",
+        "Крутка — 100 ₽. Сложные задания дают ₿.\nУдачных круток!",
         reply_markup=menu_keyboard(),
     )
     await callback.answer()
@@ -78,7 +79,7 @@ async def any_callback(callback):
 @dp.message()
 async def any_message(message: Message):
     await message.answer(
-        "Нажми «Играть», чтобы открыть приложение.",
+        "Нажми «Играть», чтобы открыть приложение",
         reply_markup=menu_keyboard(),
     )
 

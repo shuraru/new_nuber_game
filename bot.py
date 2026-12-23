@@ -1,40 +1,47 @@
 import asyncio
+import logging
 import os
 
-from aiogram import Bot, Dispatcher, types
-from aiogram.client.default import DefaultBotProperties
-from aiogram.enums import ParseMode
+from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart
-from aiogram.types import WebAppInfo
+from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup, WebAppInfo
+from dotenv import load_dotenv
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "")
-WEBAPP_URL = os.getenv("WEBAPP_URL", "")
-
-dp = Dispatcher()
-
-
-@dp.message(CommandStart())
-async def cmd_start(message: types.Message):
-    kb = types.InlineKeyboardMarkup(
-        inline_keyboard=[[
-            types.InlineKeyboardButton(
-                text="🎮 Играть",
-                web_app=WebAppInfo(url=WEBAPP_URL),
-            )
-        ]]
-    )
-    await message.answer(
-        "Добро пожаловать в <b>Генератор номеров</b>!\n"
-        "Крути номера, открывай кейсы, собирай телефоны.\n\n"
-        "Жми «Играть» 👇",
-        reply_markup=kb,
-    )
+load_dotenv()
+TOKEN = os.getenv("BOT_TOKEN", "").strip()
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 
 
-async def main():
-    if not BOT_TOKEN:
-        raise SystemExit("BOT_TOKEN не задан — заполни .env")
-    bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+async def main() -> None:
+    logging.basicConfig(level=logging.INFO)
+    if not TOKEN:
+        print("Заполни BOT_TOKEN в файле .env")
+        return
+    if not WEBAPP_URL:
+        print("ВНИМАНИЕ: WEBAPP_URL не задан — кнопка «Играть» не откроет мини-приложение")
+
+    bot = Bot(TOKEN)
+    dp = Dispatcher()
+
+    def game_keyboard() -> ReplyKeyboardMarkup:
+        if WEBAPP_URL:
+            button = KeyboardButton(text="🎮 Играть", web_app=WebAppInfo(url=WEBAPP_URL))
+        else:
+            button = KeyboardButton(text="🎮 Играть")
+        return ReplyKeyboardMarkup(keyboard=[[button]], resize_keyboard=True)
+
+    @dp.message(CommandStart())
+    async def cmd_start(message: Message) -> None:
+        await message.answer(
+            "Добро пожаловать в «Генератор номеров»!\n"
+            "Жми «Играть» — и крути номера.",
+            reply_markup=game_keyboard(),
+        )
+
+    @dp.message(F.web_app_data)
+    async def from_webapp(message: Message) -> None:
+        await message.answer("Принято!")
+
     await dp.start_polling(bot)
 
 

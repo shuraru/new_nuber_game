@@ -1,48 +1,26 @@
-def menu_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="🎮 Играть",
-                    web_app=WebAppInfo(url=WEBAPP_URL),
-                )
-            ]
-        ]
-    )
+import os
+import logging
 
+from aiogram import Bot, Dispatcher, types
+from aiogram.filters import Command
+from aiogram.types import (
+    Message,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+    WebAppInfo,
+)
 
-@dp.message(Command("start"))
-async def cmd_start(message: Message):
-    text = (
-        "🎰 <b>Красивые номера телефонов</b>\n\n"
-        "У тебя есть стартовый капитал — крути номера, "
-        "выбивай редкие (триплеты, зеркала, ряды), "
-        "коллекционируй и продавай!\n\n"
-        "Нажми «Играть», чтобы начать 👇"
-    )
-    await message.answer(text, reply_markup=menu_keyboard(), parse_mode="HTML")
+# Токен: на хостинге задай BOT_TOKEN в настройках окружения,
+# иначе впиши его прямо в переменную ниже
+TOKEN = os.getenv("BOT_TOKEN", "9167141619:AAH9mQsKqSHj1yaSteKeZ4JJYoGGnJPgh1I")
 
+# Адрес Mini App: твой HTTPS-домен со страницей phone_game.html
+WEBAPP_URL = "https://bot-1797616597-7395-haxuvcex.bothost.tech"
 
-@dp.message(Command("help"))
-async def cmd_help(message: Message):
-    await message.answer(
-        "💰 Крути номера — за крутку платишь.\n"
-        "💎 Чем реже номер — тем дороже его можно продать.\n"
-        "📦 Всё купленное лежит в инвентаре.\n"
-        "🏆 Поднимайся в топе игроков!",
-        reply_markup=menu_keyboard(),
-    )
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
 
-
-@dp.message()
-async def any_message(message: Message):
-    await message.answer("Нажми «Играть», чтобы открыть приложение 👇", reply_markup=menu_keyboard())
-
-
-async def main():
-    await dp.start_polling(bot)
-
-
-if __name__ == "__main__":
-    import asyncio
-    asyncio.run(main())
+bot = Bot(token=TOKEN)
+dp = Dispatcher()

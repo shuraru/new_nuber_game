@@ -2,433 +2,442 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Красивые номера</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Генератор номеров</title>
 <style>
-:root{--bg:#0e1116;--panel:#171c24;--line:#252d3a;--txt:#e8ecf2;--mut:#7d8899;--acc:#4c7dff;}
-*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;}
-body{background:var(--bg);color:var(--txt);min-height:100vh;}
-.screen{max-width:420px;margin:0 auto;padding:14px;}
-.hidden{display:none!important;}
-button{font-family:inherit;}
+  * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; -webkit-tap-highlight-color:transparent; }
+  body { background:#0d1016; color:#e8ecf2; min-height:100vh; user-select:none; }
+  .scr { display:none; min-height:100vh; padding:14px; }
+  .scr.on { display:block; }
 
-/* ---- авторизация ---- */
-#auth{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;}
-#auth h1{font-size:26px;font-weight:800;margin-bottom:6px;}
-#auth p{color:var(--mut);font-size:14px;margin-bottom:28px;text-align:center;}
-.authbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:320px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:16px;font-weight:600;cursor:pointer;margin-bottom:10px;}
-.authbtn.tg{background:#229ED9;border-color:#229ED9;color:#fff;}
-.authbtn.guest{background:transparent;color:var(--mut);}
+  /* ===== top bar ===== */
+  .topbar { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  .burger { width:52px; height:52px; background:#1a2029; border-radius:18px; border:none; cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; }
+  .burger span { width:22px; height:2.5px; background:#aab4c4; border-radius:2px; }
+  .pill { background:#1a2029; border-radius:18px; padding:14px 18px; font-weight:700; font-size:16px; white-space:nowrap; }
+  .pill small { font-weight:400; color:#7d8797; }
+  .pill.money { color:#ffd54a; margin-left:auto; }
+  .pill.luck { color:#7fd8ff; font-size:14px; }
 
-/* ---- шапка ---- */
-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0 4px;}
-#balance{color:#f5a70a;font-weight:700;}
-#who{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center;}
-.hb{background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 12px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;}
-.guest-note{color:var(--mut);font-size:12px;text-align:center;padding:4px 0;}
+  /* ===== generator ===== */
+  .classcap { display:flex; justify-content:space-between; align-items:center; background:#1a2029; border-radius:16px; padding:12px 16px; margin:8px 4px 10px; }
+  .classcap .cls { font-size:14px; color:#aab4c4; font-weight:600; }
+  .classcap .prc { font-size:22px; font-weight:700; color:#e8ecf2; }
+  .plate { background:linear-gradient(180deg,#f6c433,#eab31f); border-radius:16px; padding:34px 12px 30px; text-align:center; position:relative; box-shadow:0 10px 30px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.35); }
+  .plate .num { font-size:38px; font-weight:800; letter-spacing:3px; color:#111; font-variant-numeric:tabular-nums; }
+  .plate .op { position:absolute; top:-14px; left:14px; background:#1a2029; border-radius:12px; padding:7px 12px; font-size:13px; font-weight:700; }
+  .plate .reg { position:absolute; bottom:-12px; right:14px; background:#1a2029; border-radius:12px; padding:7px 12px; font-size:12px; color:#aab4c4; }
+  .sellbtn { display:block; width:100%; margin-top:18px; border:none; border-radius:16px; padding:16px; font-size:17px; font-weight:700; cursor:pointer; background:#22304a; color:#ffd54a; }
+  .sellbtn:disabled { opacity:.4; }
+  .spin { background:linear-gradient(135deg,#6a5cff,#9a4cff); color:#fff; }
+  .spin:disabled { opacity:.5; }
+  .bottombar { position:fixed; bottom:14px; left:14px; right:14px; display:flex; gap:8px; }
+  .bottombar .cap { flex:1; background:#1a2029; border-radius:18px; padding:15px 16px; font-size:14px; font-weight:600; color:#aab4c4; border:none; cursor:pointer; text-align:center; }
+  .bottombar .cap b { color:#fff; }
+  .bottombar .cap.auto.on { background:#2a3550; color:#7fd8ff; }
+  .hidden { display:none !important; }
 
-/* ---- меню ---- */
-#menu{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;}
-#menu .sheet{position:absolute;right:12px;top:56px;width:240px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;}
-.mi{display:flex;gap:10px;align-items:center;width:100%;padding:12px;border:0;background:none;color:var(--txt);font-size:15px;cursor:pointer;border-radius:10px;text-align:left;}
-.mi:hover,.mi.active{background:#232b38;}
+  /* ===== menu ===== */
+  .menuhead { display:flex; align-items:center; gap:14px; margin:10px 2px 16px; }
+  .back { width:44px; height:44px; background:#1a2029; border:none; border-radius:14px; color:#aab4c4; font-size:20px; cursor:pointer; }
+  .menuhead h2 { font-size:26px; color:#8a93a5; font-weight:800; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding-bottom:30px; }
+  .card { position:relative; border-radius:18px; overflow:hidden; cursor:pointer; border:none; padding:0; height:120px; }
+  .card.wide { grid-column:span 2; height:150px; }
+  .card .art { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:52px; }
+  .card .lbl { position:absolute; left:0; right:0; bottom:0; padding:10px 12px; text-align:left; font-size:13px; font-weight:800; letter-spacing:.5px; color:#e8ecf2; background:linear-gradient(0deg,rgba(6,10,18,.85),transparent); }
+  .card .badge { position:absolute; top:10px; right:12px; font-size:12px; color:#aab4c4; }
+  .g1 { background:linear-gradient(160deg,#1c3a6e,#0e1c38); } .g2 { background:linear-gradient(160deg,#24344d,#101a2c); }
+  .g3 { background:linear-gradient(160deg,#3a2a4e,#1a1028); } .g4 { background:linear-gradient(160deg,#1e4a42,#0e2018); }
+  .g5 { background:linear-gradient(160deg,#4a2a1e,#201008); } .g6 { background:linear-gradient(160deg,#1e3a4a,#0c1a20); }
 
-/* ---- карточка номера ---- */
-.card{background:#fff;color:#111;border-radius:16px;padding:16px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between;border-left:8px solid #ccc;margin:12px 0;}
-.card-top{display:flex;justify-content:space-between;align-items:flex-start;}
-.op{font-size:14px;font-weight:600;}
-.op b{font-size:18px;}
-.region{color:#667;font-size:12px;text-align:right;max-width:45%;}
-.card-num{font-size:26px;font-weight:800;letter-spacing:1px;text-align:center;font-variant-numeric:tabular-nums;margin:10px 0 4px;}
-.card-rare{text-align:center;font-size:13px;font-weight:700;min-height:16px;}
-
-.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px;}
-.primary{background:var(--acc);color:#fff;}
-.primary:disabled{opacity:.45;}
-.gold{background:#f5a70a;color:#111;}
-.ghost{background:var(--panel);border:1px solid var(--line);color:var(--txt);}
-
-/* ---- инвентарь ---- */
-.inv-ctl{display:flex;gap:8px;margin-bottom:10px;}
-select{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:14px;outline:none;}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;}
-.row .n{font-weight:700;font-size:15px;}
-.row .meta{color:var(--mut);font-size:12px;margin-top:3px;}
-.row .price{color:#f5a70a;font-weight:700;white-space:nowrap;font-size:14px;}
-.mini{background:#232b38;border:0;color:var(--txt);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;white-space:nowrap;}
-.empty{color:var(--mut);text-align:center;padding:24px 0;font-size:14px;}
-h2{font-size:18px;margin:6px 0 12px;}
-
-/* ---- топ ---- */
-.trow{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;}
-.trow .pl{color:var(--mut);width:24px;font-weight:700;}
-.trow .tn{font-weight:700;font-size:15px;}
-.trow .tm{color:var(--mut);font-size:12px;margin-top:2px;}
-
-/* ---- задания ---- */
-.q{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;}
-.bar{height:6px;background:#232b38;border-radius:3px;margin-top:8px;overflow:hidden;}
-.bar div{height:100%;background:var(--acc);border-radius:3px;transition:width .3s;}
-.q .rw{color:#f5a70a;font-size:13px;font-weight:600;}
-.qhead{display:flex;justify-content:space-between;align-items:center;}
-.claim{margin-top:10px;width:100%;border:0;border-radius:9px;padding:10px;background:#2eaf5f;color:#fff;font-weight:700;font-size:14px;cursor:pointer;}
+  /* ===== panels ===== */
+  .panel { position:fixed; inset:0; background:#0d1016; z-index:10; padding:14px; overflow-y:auto; display:none; }
+  .panel.on { display:block; }
+  .phead { display:flex; align-items:center; gap:14px; margin:10px 2px 16px; }
+  .phead h2 { font-size:22px; color:#e8ecf2; }
+  .item { background:#1a2029; border-radius:16px; padding:14px; margin-bottom:10px; }
+  .rowflex { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .small { font-size:13px; color:#7d8797; }
+  .bar { height:6px; background:#0d1016; border-radius:3px; margin-top:10px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:#6a5cff; border-radius:3px; }
+  .btn { border:none; border-radius:12px; padding:12px 16px; font-weight:700; font-size:14px; cursor:pointer; }
+  .btn.gold { background:linear-gradient(135deg,#c9a227,#eab31f); color:#111; }
+  .btn.ghost { background:#22304a; color:#cdd6e4; }
+  .btn.gray { background:#232a36; color:#8a93a5; }
+  .btn:disabled { opacity:.4; }
+  .chip { background:#1a2029; border:none; border-radius:12px; padding:9px 14px; color:#aab4c4; font-size:13px; font-weight:600; cursor:pointer; }
+  .chip.on { background:#6a5cff; color:#fff; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom:12px; }
+  .phonecard { display:flex; align-items:center; gap:12px; }
+  .phonecard .ic { font-size:34px; }
+  .qtag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:8px; }
+  .case { background:#1a2029; border-radius:18px; padding:16px; margin-bottom:12px; }
+  .flash { animation:fl .5s; } @keyframes fl { 0%{filter:brightness(2.2)} 100%{filter:brightness(1)} }
 </style>
 </head>
 <body>
 
-<div id="auth" class="screen">
-  <h1>🎰 Красивые номера</h1>
-  <p>Крути номера, выбивай редкие и продавай их</p>
-  <button class="authbtn tg" onclick="loginTg()">Войти через Telegram</button>
-  <button class="authbtn guest" onclick="loginGuest()">Играть как гость</button>
-  <p id="authErr" style="color:#ff5470;font-size:13px;margin-top:8px;"></p>
+<!-- ===== LOGIN ===== -->
+<div class="scr on" id="scr-login" style="display:flex;flex-direction:column;justify-content:center;min-height:100vh;">
+  <div style="text-align:center;margin-bottom:30px;">
+    <div style="font-size:52px">🎰</div>
+    <h1 style="font-size:24px;margin-top:10px">Генератор номеров</h1>
+    <p class="small" style="margin-top:8px">Крути номера, открывай кейсы, собирай телефоны</p>
+  </div>
+  <button class="btn gold" style="padding:18px;font-size:16px;margin-bottom:12px" onclick="loginTg()">Войти через Telegram</button>
+  <button class="btn ghost" style="padding:18px;font-size:16px" onclick="loginGuest()">Играть как гость</button>
+  <p class="small" style="text-align:center;margin-top:14px">У гостя прогресс не сохраняется</p>
 </div>
 
-<div id="app" class="screen hidden">
-  <header>
-    <div>💰 <span id="balance">0</span> ₽</div>
-    <div id="who"></div>
-    <button class="hb" onclick="toggleMenu()">☰ Меню</button>
-  </header>
-  <div class="guest-note hidden" id="guestNote">Режим гостя: прогресс не сохраняется</div>
-
-  <section id="scr-play">
-    <div class="card" id="card">
-      <div class="card-top">
-        <span class="op" id="cardOp"></span>
-        <span class="region" id="cardRegion"></span>
-      </div>
-      <div>
-        <div class="card-num" id="cardNum">+7 ••• •••-••-••</div>
-        <div class="card-rare" id="cardRare"></div>
-      </div>
-    </div>
-    <button class="btn primary" id="spinBtn" onclick="spin()">Крутить — 100 ₽</button>
-    <button class="btn gold hidden" id="sellBtn" onclick="sellCurrent()">Продать</button>
-  </section>
-
-  <section id="scr-inv" class="hidden">
-    <h2>📦 Инвентарь</h2>
-    <div class="inv-ctl">
-      <select id="fClass" onchange="renderInv()">
-        <option value="">Все классы</option>
-        <option value="4">Обычные</option>
-        <option value="3">Красивые</option>
-        <option value="2">Редкие</option>
-        <option value="1">Эпические</option>
-        <option value="0">Джекпот</option>
-      </select>
-      <select id="fPrice" onchange="renderInv()">
-        <option value="">Любая цена</option>
-        <option value="100">до 100 ₽</option>
-        <option value="500">до 500 ₽</option>
-        <option value="2500">до 2 500 ₽</option>
-        <option value="10000">до 10 000 ₽</option>
-        <option value="100000">до 100 000 ₽</option>
-      </select>
-    </div>
-    <button class="btn ghost" id="sellAllBtn" onclick="sellAll()">Продать все</button>
-    <div id="invList"></div>
-  </section>
-
-  <section id="scr-top" class="hidden">
-    <h2>🏆 Топ номера</h2>
-    <p style="color:var(--mut);font-size:13px;margin-bottom:10px;">Лучшие номера аккаунта <b id="topWho"></b></p>
-    <div id="topList"></div>
-  </section>
-
-  <section id="scr-quest" class="hidden">
-    <h2>🎯 Задания</h2>
-    <div id="questList"></div>
-  </section>
+<!-- ===== MAIN ===== -->
+<div class="scr" id="scr-main">
+  <div class="topbar">
+    <button class="burger" onclick="show('scr-menu')"><span></span><span></span><span></span></button>
+    <div class="pill luck" id="luckpill">🍀 ×1.0</div>
+    <div class="pill money" id="balancepill">0 ₽</div>
+  </div>
+  <div class="classcap"><span class="cls" id="clslabel">—</span><span class="prc" id="prclabel"></span></div>
+  <div class="plate" id="plate">
+    <div class="op" id="oplabel">—</div>
+    <div class="num" id="numlabel">+7 (9__) ___-__-__</div>
+    <div class="reg" id="reglabel">—</div>
+  </div>
+  <button class="sellbtn hidden" id="sellbtn" onclick="sellLast()">Продать</button>
+  <div style="height:70px"></div>
+  <div class="bottombar">
+    <button class="cap" id="autocap" onclick="cycleAuto()">⚡ <b>Авто</b></button>
+    <button class="cap spin" style="flex:2" id="spinbtn" onclick="spin()">Крутить — 100 ₽</button>
+  </div>
 </div>
 
-<div id="menu" class="hidden" onclick="if(event.target===this)toggleMenu()">
-  <div class="sheet" id="menuSheet"></div>
+<!-- ===== MENU ===== -->
+<div class="scr" id="scr-menu">
+  <div class="menuhead"><button class="back" onclick="show('scr-main')">←</button><h2>Меню</h2></div>
+  <div class="grid">
+    <button class="card wide g1" onclick="openPanel('inv')"><div class="art">📦</div><div class="lbl">ИНВЕНТАРЬ</div></button>
+    <button class="card g2" onclick="openPanel('quests')"><div class="art">📋</div><div class="lbl">ЕЖЕДНЕВНЫЕ ЗАДАНИЯ</div></button>
+    <button class="card g2" onclick="openPanel('cases')"><div class="art">💼</div><div class="lbl">КЕЙСЫ</div></button>
+    <button class="card g4" onclick="openPanel('phones')"><div class="art">🗄️</div><div class="lbl">ШКАФ С ТЕЛЕФОНАМИ</div></button>
+    <button class="card g6" onclick="openPanel('top')"><div class="art">🏆</div><div class="lbl">ТОП НОМЕРОВ</div></button>
+    <button class="card g3" onclick="openPanel('catalog')"><div class="art">📖</div><div class="lbl">КАТАЛОГ РЕДКОСТЕЙ</div></button>
+    <button class="card g5" onclick="logout()"><div class="art">🚪</div><div class="lbl">ВЫЙТИ</div></button>
+  </div>
 </div>
+
+<!-- panels -->
+<div class="panel" id="pn-quests"><div class="phead"><button class="back" onclick="closePanel()">←</button><h2>Ежедневные задания</h2></div><div id="questlist"></div></div>
+<div class="panel" id="pn-inv">
+  <div class="phead"><button class="back" onclick="closePanel()">←</button><h2>Инвентарь</h2></div>
+  <div class="chips" id="invfclass"></div>
+  <div class="chips" id="invfprice"></div>
+  <button class="btn ghost" style="width:100%;margin-bottom:12px" id="sellallbtn" onclick="sellAll()">Продать все</button>
+  <div id="invlist"></div>
+</div>
+<div class="panel" id="pn-phones"><div class="phead"><button class="back" onclick="closePanel()">←</button><h2>Шкаф с телефонами</h2></div><div id="phonelist"></div></div>
+<div class="panel" id="pn-cases"><div class="phead"><button class="back" onclick="closePanel()">←</button><h2>Кейсы</h2></div><div id="caselist"></div></div>
+<div class="panel" id="pn-top"><div class="phead"><button class="back" onclick="closePanel()">←</button><h2>Топ номеров</h2></div><div id="toplist"></div></div>
+<div class="panel" id="pn-catalog"><div class="phead"><button class="back" onclick="closePanel()">←</button><h2>Каталог редкостей</h2></div><div id="catlist"></div></div>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
-'use strict';
+const tg = window.Telegram?.WebApp; if (tg) { tg.expand(); }
 
-const RAR = [
-  {name:'Джекпот',    color:'#f5a70a', price:100000},
-  {name:'Эпический',  color:'#ff5470', price:10000},
-  {name:'Редкий',     color:'#9b5cff', price:2500},
-  {name:'Красивый',   color:'#2bb5ff', price:500},
-  {name:'Обычный',    color:'#8a94a6', price:50},
-];
-const SPIN_COST = 100, START_BAL = 1000;
+/* ===== data ===== */
 const OPS = [
-  {name:'МТС',     color:'#e30611', codes:['910','911','912','913','914','915','916','917','918','919','980','981','982','983','984','985','986','987','988','989']},
-  {name:'Билайн',  color:'#e09b00', codes:['900','903','905','906','909','960','961','962','963','964','965','966','967','968','969']},
-  {name:'МегаФон', color:'#00b956', codes:['920','921','922','923','924','925','926','927','928','929','930','931','932','933','934','935','936','937','938','939']},
-  {name:'Tele2',   color:'#3a3a3a', codes:['950','951','952','953','954','955','956','957','958','959','990','991','992','993','994','995','996','999']},
+  {n:'МТС', c:'#e30611', codes:['916','917','985','903','980']},
+  {n:'Билайн', c:'#ffcc00', codes:['903','906','960','965']},
+  {n:'МегаФон', c:'#00b956', codes:['925','926','929','999']},
+  {n:'Tele2', c:'#1f2a44', codes:['950','951','953','999']},
+  {n:'Йота', c:'#0a1e3c', codes:['999','911','977']},
 ];
-const REGIONS = ['Москва','Санкт-Петербург','Ростовская обл.','Краснодарский край','Московская обл.','Свердловская обл.','Нижегородская обл.','Татарстан','Новосибирская обл.','Самарская обл.'];
+const REGS = ['Москва','СПб','Ростовская обл.','Краснодарский край','Татарстан','Свердловская обл.','Новосибирская обл.'];
+const RARITIES = [
+  {name:'ДЖЕКПОТ', color:'#ffd54a', price:100000},
+  {name:'ЭПИЧЕСКИЙ', color:'#ff6a6a', price:10000},
+  {name:'РЕДКИЙ', color:'#9a4cff', price:2500},
+  {name:'КРАСИВЫЙ', color:'#4cd6ff', price:500},
+  {name:'ОБЫЧНЫЙ', color:'#8899bb', price:50},
+];
+const PHONES = [
+  {q:'Легендарный', ic:'💎', color:'#ffd54a', luck:3.0},
+  {q:'Эпический', ic:'📱', color:'#ff6a6a', luck:2.0},
+  {q:'Редкий', ic:'📱', color:'#9a4cff', luck:1.5},
+  {q:'Хороший', ic:'📱', color:'#4cd6ff', luck:1.25},
+  {q:'Обычный', ic:'📞', color:'#8899bb', luck:1.1},
+];
+const CASES = [
+  {name:'Картонный кейс', price:500, ic:'📦', w:[58,28,11,2.6,0.4]},
+  {name:'Стальной кейс', price:2500, ic:'💼', w:[30,35,24,8.5,1.5]},
+  {name:'Титановый кейс', price:10000, ic:'🧰', w:[8,25,37,23,7]},
+];
 const QUESTS = [
-  {key:'spins', name:'Сделать 10 круток', goal:10, reward:500},
-  {key:'sold',  name:'Продать 5 номеров', goal:5,  reward:800},
-  {key:'nice',  name:'Выбить красивый номер', goal:1, reward:1000},
-  {key:'rare',  name:'Выбить редкий или лучше', goal:1, reward:3000},
+  {id:'spins', name:'Сделать 5 круток', goal:5, reward:300, key:'spins'},
+  {id:'sell3', name:'Продать 3 номера', goal:3, reward:500, key:'sold'},
+  {id:'getrare', name:'Выбить редкий+ номер', goal:1, reward:800, key:'rare'},
+  {id:'getepic', name:'Выбить эпический+ номер', goal:1, reward:3000, key:'epic'},
+  {id:'jackpot', name:'Выбить джекпот', goal:1, reward:10000, key:'jack'},
 ];
+const SPIN_COST = 100;
+const AUTO_SPEEDS = [0,1,3,5];
 
-let acc = null;   // {id, name, guest}
-let S = null;     // состояние
-let cur = null;   // номер на столе
+/* ===== state ===== */
+let S = null;
+function freshState(name, isTg){
+  return {user:{name:name, tg:isTg}, balance:1000, inv:[], top:[], luckUsed:0,
+    quests:{}, qdate:null, phones:[], activePhone:null,
+    daily:{date:today(), counters:{spins:0,sold:0,rare:0,epic:0,jack:0}}, claimed:[]};
+}
+function key(){ const u=S.user; return 'phonegen4_'+(u.tg?'tg_'+u.name:'guest'); }
+function save(){ if(S.user.tg) localStorage.setItem(key(), JSON.stringify(S)); }
+function load(){ try{ return JSON.parse(localStorage.getItem(key())); }catch(e){ return null; } }
+function today(){ return new Date().toISOString().slice(0,10); }
+function fmt(n){ return n.toLocaleString('ru-RU'); }
 
-const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-if (tg) { try { tg.expand(); } catch(e) {} }
-
-function tgUser() {
-  try {
-    const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-    if (u && u.id) return {id: String(u.id), name: (u.first_name || 'Игрок') + (u.last_name ? ' ' + u.last_name : '')};
-  } catch(e) {}
-  return null;
+/* ===== login ===== */
+function loginTg(){
+  let name='Игрок';
+  if(tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
+    name = tg.initDataUnsafe.user.username || (tg.initDataUnsafe.user.first_name||'Игрок');
+  S = load(); if(S && S.user && S.user.tg) S.user.name=name; else S=freshState(name,true);
+  save(); start();
+}
+function loginGuest(){ S=freshState('Гость',false); start(); }
+function logout(){ show('scr-login'); S=null; }
+function start(){
+  /* daily reset */
+  if(S.daily.date!==today()){ S.daily.date=today(); S.daily.counters={spins:0,sold:0,rare:0,epic:0,jack:0}; S.claimed=[]; }
+  show('scr-main'); render();
 }
 
-function loadState(id) {
-  try { return JSON.parse(localStorage.getItem('pg_' + id)); } catch(e) { return null; }
-}
-function save() {
-  if (!acc || acc.guest) return;
-  try { localStorage.setItem('pg_' + acc.id, JSON.stringify(S)); } catch(e) {}
-}
-function freshState() {
-  return {balance: START_BAL, inventory: [], records: [], seq: 0,
-          stats: {spins: 0, sold: 0, nice: 0, rare: 0},
-          quests: {spins: 0, sold: 0, nice: 0, rare: 0}};
-}
+/* ===== screens ===== */
+function show(id){ document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on')); document.getElementById(id).classList.add('on'); document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on')); }
+function openPanel(p){ document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on')); document.getElementById('pn-'+p).classList.add('on'); renderPanel(p); }
+function closePanel(){ document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on')); }
 
-function startAccount(a) {
-  acc = a;
-  S = a.guest ? freshState() : (loadState(a.id) || freshState());
-  cur = null;
-  document.getElementById('auth').classList.add('hidden');
-  document.getElementById('app').classList.remove('hidden');
-  document.getElementById('guestNote').classList.toggle('hidden', !a.guest);
-  document.getElementById('who').textContent = a.name;
-  showScreen('play');
-  renderAll();
+/* ===== generator ===== */
+function luck(){ if(S.activePhone==null) return 1; const p=S.phones[S.activePhone]; return p?PHONES[p.q].luck:1; }
+function pickOp(){ return OPS[Math.floor(Math.random()*OPS.length)]; }
+function genNumber(){ let s='9'; for(let i=0;i<9;i++) s+=Math.floor(Math.random()*10); return s; }
+function patternRare(s){
+  const d=s.split('');
+  if(new Set(d).size===1) return 0;
+  const t7=s.slice(1,8);
+  if(/^(\d)\1{6}$/.test(t7)) return 0;
+  if(/(\d)\d*\1{3}/.test(s)) return 1;
+  if(/01234567|1234567|2345678|3456789|9876543|8765432|7654321/.test(s)) return 1;
+  if(t7===t7.split('').reverse().join('')) return 1;
+  if(/(\d)\1{3}/.test(s)) return 2;
+  if(/(\d)\1{2}.*(\d)\2{2}/.test(s)) return 2;
+  return 3;
 }
-
-function loginTg() {
-  const u = tgUser();
-  if (!u) { document.getElementById('authErr').textContent = 'Telegram-данные недоступны. Открой игру из бота или войди как гость'; return; }
-  startAccount(Object.assign({}, u, {guest: false}));
+function rollRarity(L){
+  const base=[0.002,0.028,0.07,0.25,0.65];
+  const rareBoost = L; let w=[base[0]*L, base[1]*L, base[2]*L, base[3]*(1+(L-1)*0.5), base[4]];
+  const sum=w.reduce((a,b)=>a+b,0); let r=Math.random()*sum;
+  for(let i=0;i<5;i++){ r-=w[i]; if(r<=0) return i; } return 4;
 }
-function loginGuest() {
-  startAccount({id: 'guest', name: 'Гость', guest: true});
+let lastNumber=null, lastRarity=null, autoTimer=null, autoIdx=0, autoCount=0;
+
+function spin(){
+  if(S.balance<SPIN_COST) return;
+  S.balance-=SPIN_COST; S.daily.counters.spins++;
+  const s=genNumber(), r=rollRarity(luck());
+  const op=pickOp(), reg=REGS[Math.floor(Math.random()*REGS.length)];
+  lastNumber={s:s, op:op, reg:reg}; lastRarity=r;
+  S.luckUsed++;
+  S.inv.unshift({s:s, r:r, op:op.n, opcode:s.slice(0,3), reg:reg, t:Date.now()});
+  if(r<=1) S.daily.counters.rare++;
+  if(r<=1) S.daily.counters.epic++;
+  if(r===0) S.daily.counters.jack++;
+  /* top */
+  S.top.push({s:s, r:r, op:op.n});
+  S.top.sort((a,b)=>RARITIES[b.r].price-RARITIES[a.r].price);
+  if(S.top.length>10) S.top.length=10;
+  renderLast(); save(); render();
+  if(r<=1 && tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 }
-
-/* ---------- игровая логика ---------- */
-
-function rate(s) {
-  const d = s.split('');
-  if (new Set(d).size === 1) return 0;                       // все цифры одинаковые
-  if (/(.)\1{6}/.test(s)) return 1;                          // 7 одинаковых подряд
-  const ROWS = ['0123456','1234567','2345678','3456789','4567890','5678901','6789012','7890123','8901234','9012345'];
-  for (const row of ROWS) if (s.includes(row)) return 1;     // ряд из 7 подряд цифр
-  const t = s.slice(1, 8);
-  if (t === t.split('').reverse().join('')) return 1;        // палиндром
-  const cnt = {};
-  for (const c of d) cnt[c] = (cnt[c] || 0) + 1;
-  let tri = 0;
-  for (const k in cnt) if (cnt[k] >= 3) tri++;
-  if (tri >= 2) return 2;                                    // два триплета
-  if (/(.)\1{3}/.test(s)) return 2;                          // 4 одинаковых подряд
-  if (tri === 1) return 3;                                   // триплет
-  return 4;
+function renderLast(){
+  if(!lastNumber) return;
+  const s=lastNumber.s, r=lastRarity;
+  document.getElementById('numlabel').textContent='+'+s[0]+' ('+s.slice(0,3)+') '+s.slice(3,6)+'-'+s.slice(6,8)+'-'+s.slice(8);
+  document.getElementById('numlabel').textContent='('+s.slice(0,3)+') '+s.slice(3,6)+'-'+s.slice(6,8)+'-'+s.slice(8);
+  document.getElementById('oplabel').innerHTML='<span style="color:'+(lastNumber.op.c)+'">●</span> '+lastNumber.op.n+' · '+s.slice(0,3);
+  document.getElementById('reglabel').textContent=lastNumber.reg;
+  document.getElementById('clslabel').textContent=RARITIES[r].name;
+  document.getElementById('clslabel').style.color=RARITIES[r].color;
+  document.getElementById('prclabel').textContent=fmt(RARITIES[r].price)+' ₽';
+  document.getElementById('plate').classList.remove('flash'); void document.getElementById('plate').offsetWidth;
+  document.getElementById('plate').classList.add('flash');
+  const btn=document.getElementById('sellbtn');
+  btn.classList.remove('hidden');
+  btn.textContent='Продать за '+fmt(RARITIES[r].price)+' ₽';
 }
-
-function updRecords(item) {
-  S.records.push({s: item.s, r: item.r, price: RAR[item.r].price, op: item.op, opc: item.opc, region: item.region});
-  S.records.sort((a, b) => b.price - a.price);
-  S.records = S.records.slice(0, 10);
-}
-
-function spin() {
-  if (S.balance < SPIN_COST) return;
-  S.balance -= SPIN_COST;
-  const op = OPS[Math.floor(Math.random() * OPS.length)];
-  const code = op.codes[Math.floor(Math.random() * op.codes.length)];
-  let tail = '';
-  for (let i = 0; i < 7; i++) tail += Math.floor(Math.random() * 10);
-  const s = code + tail;
-  const r = rate(s);
-  S.seq++;
-  const item = {id: S.seq, s: s, r: r, op: op.name, opc: op.color, region: REGIONS[Math.floor(Math.random() * REGIONS.length)]};
-  S.inventory.push(item);
-  S.stats.spins++; S.quests.spins++;
-  if (r === 3) { S.stats.nice++; S.quests.nice++; }
-  if (r <= 2) { S.stats.rare++; S.quests.rare++; }
-  updRecords(item);
-  cur = item;
-  renderAll(); save();
-  if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred(r <= 1 ? 'success' : 'light'); } catch(e) {} }
+function sellLast(){
+  if(lastNumber===null) return;
+  S.balance+=RARITIES[lastRarity].price; S.daily.counters.sold++;
+  const idx=S.inv.findIndex(n=>n.s===lastNumber.s);
+  if(idx!==-1) S.inv.splice(idx,1);
+  S.top=S.top.filter(n=>n.s!==lastNumber.s);
+  lastNumber=null; lastRarity=null;
+  document.getElementById('numlabel').textContent='(9__) ___-__-__';
+  document.getElementById('oplabel').textContent='—';
+  document.getElementById('reglabel').textContent='—';
+  document.getElementById('clslabel').textContent='—'; document.getElementById('clslabel').style.color='#aab4c4';
+  document.getElementById('prclabel').textContent='';
+  document.getElementById('sellbtn').classList.add('hidden');
+  save(); render();
 }
 
-function sellCurrent() {
-  if (!cur) return;
-  sellOne(cur.id);
+/* auto spin */
+function cycleAuto(){
+  autoIdx=(autoIdx+1)%AUTO_SPEEDS.length;
+  const cap=document.getElementById('autocap');
+  const sp=AUTO_SPEEDS[autoIdx];
+  if(autoTimer){ clearInterval(autoTimer); autoTimer=null; }
+  if(sp>0){
+    autoTimer=setInterval(()=>{ if(S.balance>=SPIN_COST) spin(); else { autoIdx=0; clearInterval(autoTimer); autoTimer=null; cap.innerHTML='⚡ <b>Авто</b>'; cap.classList.remove('on'); } }, 1000/sp);
+    cap.innerHTML='⚡ <b>Авто '+sp+'/с</b>'; cap.classList.add('on');
+  } else { cap.innerHTML='⚡ <b>Авто</b>'; cap.classList.remove('on'); }
 }
 
-function sellOne(id) {
-  const i = S.inventory.findIndex(it => it.id === id);
-  if (i === -1) return;
-  S.balance += RAR[S.inventory[i].r].price;
-  S.inventory.splice(i, 1);
-  S.stats.sold++; S.quests.sold++;
-  if (cur && cur.id === id) cur = null;
-  renderAll(); save();
-  if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred('success'); } catch(e) {} }
+/* ===== render main ===== */
+function render(){
+  document.getElementById('balancepill').textContent=fmt(S.balance)+' ₽';
+  document.getElementById('luckpill').textContent='🍀 ×'+luck().toFixed(2);
+  document.getElementById('spinbtn').textContent='Крутить — 100 ₽';
+  document.getElementById('spinbtn').disabled=S.balance<SPIN_COST;
 }
 
-function filtered() {
-  const c = document.getElementById('fClass').value;
-  const p = document.getElementById('fPrice').value;
-  return S.inventory.filter(it => (c === '' || String(it.r) === c) && (p === '' || RAR[it.r].price <= +p));
+/* ===== panels ===== */
+function renderPanel(p){
+  if(p==='quests') renderQuests();
+  if(p==='inv') renderInv();
+  if(p==='phones') renderPhones();
+  if(p==='cases') renderCases();
+  if(p==='top') renderTop();
+  if(p==='catalog') renderCatalog();
 }
 
-function sellAll() {
-  const list = filtered();
-  if (!list.length) return;
-  const sum = list.reduce((a, it) => a + RAR[it.r].price, 0);
-  if (!confirm('Продать ' + list.length + ' номер(ов) за ' + fmt(sum) + ' ₽?')) return;
-  const ids = list.map(it => it.id);
-  S.inventory = S.inventory.filter(it => ids.indexOf(it.id) === -1);
-  S.balance += sum;
-  S.stats.sold += list.length; S.quests.sold += list.length;
-  if (cur && ids.indexOf(cur.id) !== -1) cur = null;
-  renderAll(); save();
-}
-
-function claimQuest(key) {
-  const q = QUESTS.find(x => x.key === key);
-  if (!q || S.quests[key] < q.goal) return;
-  S.balance += q.reward;
-  S.quests[key] = 0;
-  renderAll(); save();
-  if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.notificationOccurred('success'); } catch(e) {} }
-}
-
-/* ---------- отрисовка ---------- */
-
-function fmt(n) { return n.toLocaleString('ru-RU'); }
-function esc(x) { return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
-
-function renderPlay() {
-  document.getElementById('balance').textContent = fmt(S.balance);
-  document.getElementById('spinBtn').disabled = S.balance < SPIN_COST;
-  const card = document.getElementById('card');
-  const btn = document.getElementById('sellBtn');
-  if (cur) {
-    card.style.borderLeftColor = RAR[cur.r].color;
-    document.getElementById('cardOp').innerHTML = '<b style="color:' + cur.opc + '">' + cur.s.slice(0,3) + '</b> ' + esc(cur.op);
-    document.getElementById('cardRegion').textContent = cur.region;
-    document.getElementById('cardNum').textContent = '+7 ' + cur.s.slice(0,3) + ' ' + cur.s.slice(3,6) + '-' + cur.s.slice(6,8) + '-' + cur.s.slice(8);
-    const rr = document.getElementById('cardRare');
-    rr.textContent = RAR[cur.r].name + ' · ' + fmt(RAR[cur.r].price) + ' ₽';
-    rr.style.color = RAR[cur.r].color;
-    btn.textContent = 'Продать за ' + fmt(RAR[cur.r].price) + ' ₽';
-    btn.classList.remove('hidden');
-  } else {
-    card.style.borderLeftColor = '#ccc';
-    document.getElementById('cardOp').textContent = '';
-    document.getElementById('cardRegion').textContent = '';
-    document.getElementById('cardNum').textContent = '+7 ••• •••-••-••';
-    document.getElementById('cardRare').textContent = '';
-    btn.classList.add('hidden');
-  }
-}
-
-function renderInv() {
-  const list = filtered();
-  document.getElementById('invList').innerHTML = list.map(it =>
-    '<div class="row"><div><div class="n">+7 ' + it.s.slice(0,3) + ' ' + it.s.slice(3,6) + '-' + it.s.slice(6,8) + '-' + it.s.slice(8) + '</div>' +
-    '<div class="meta" style="color:' + RAR[it.r].color + '">' + RAR[it.r].name + ' · ' + esc(it.op) + ' · ' + esc(it.region) + '</div></div>' +
-    '<div style="text-align:right"><div class="price">' + fmt(RAR[it.r].price) + ' ₽</div>' +
-    '<button class="mini" style="margin-top:6px" onclick="sellOne(' + it.id + ')">Продать</button></div></div>'
-  ).join('') || '<div class="empty">Пусто. Крути номера!</div>';
-  const btn = document.getElementById('sellAllBtn');
-  if (list.length) {
-    const sum = list.reduce((a, it) => a + RAR[it.r].price, 0);
-    btn.textContent = 'Продать все (' + list.length + ') — ' + fmt(sum) + ' ₽';
-    btn.disabled = false;
-  } else {
-    btn.textContent = 'Продать все';
-    btn.disabled = true;
-  }
-}
-
-function renderTop() {
-  document.getElementById('topWho').textContent = acc ? acc.name : '';
-  document.getElementById('topList').innerHTML = S.records.map((it, i) =>
-    '<div class="trow"><div class="pl">' + (i+1) + '</div>' +
-    '<div style="flex:1"><div class="tn">+7 ' + it.s.slice(0,3) + ' ' + it.s.slice(3,6) + '-' + it.s.slice(6,8) + '-' + it.s.slice(8) + '</div>' +
-    '<div class="tm" style="color:' + RAR[it.r].color + '">' + RAR[it.r].name + ' · ' + esc(it.op) + '</div></div>' +
-    '<div class="price" style="color:#f5a70a;font-weight:700">' + fmt(it.price) + ' ₽</div></div>'
-  ).join('') || '<div class="empty">Пока пусто — выбей первый красивый номер!</div>';
-}
-
-function renderQuests() {
-  document.getElementById('questList').innerHTML = QUESTS.map(q => {
-    const p = Math.min(S.quests[q.key], q.goal);
-    const done = p >= q.goal;
-    const pct = Math.round(p / q.goal * 100);
-    return '<div class="q"><div class="qhead"><div>' + esc(q.name) + '</div>' +
-      '<div class="rw">' + fmt(q.reward) + ' ₽</div></div>' +
-      '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
-      '<div style="color:var(--mut);font-size:12px;margin-top:6px">' + p + ' / ' + q.goal + '</div>' +
-      (done ? '<button class="claim" onclick="claimQuest(\'' + q.key + '\')">Забрать награду</button>' : '') +
-      '</div>';
+function renderQuests(){
+  const el=document.getElementById('questlist');
+  el.innerHTML=QUESTS.map(q=>{
+    const cur=Math.min(S.daily.counters[q.key],q.goal);
+    const done=cur>=q.goal, claimed=S.claimed.includes(q.id);
+    return `<div class="item"><div class="rowflex"><div><b>${q.name}</b><div class="small" style="margin-top:4px">${cur} / ${q.goal}</div></div>
+      <button class="btn ${claimed?'gray':'gold'}" ${done&&!claimed?'':'disabled'} onclick="claim('${q.id}')">${claimed?'Получено':fmt(q.reward)+' ₽'}</button></div>
+      <div class="bar"><i style="width:${cur/q.goal*100}%"></i></div></div>`;
   }).join('');
 }
-
-function renderAll() { renderPlay(); renderInv(); renderTop(); renderQuests(); }
-
-/* ---------- навигация ---------- */
-
-const SCREENS = {play:'scr-play', inv:'scr-inv', top:'scr-top', quest:'scr-quest'};
-const MENU = [
-  {k:'play',  icon:'🎰', label:'Играть'},
-  {k:'inv',   icon:'📦', label:'Инвентарь'},
-  {k:'top',   icon:'🏆', label:'Топ'},
-  {k:'quest', icon:'🎯', label:'Задания'},
-];
-
-let activeScreen = 'play';
-
-function showScreen(k) {
-  activeScreen = k;
-  for (const key in SCREENS) document.getElementById(SCREENS[key]).classList.toggle('hidden', key !== k);
-  renderAll();
+function claim(id){
+  const q=QUESTS.find(x=>x.id===id);
+  const cur=Math.min(S.daily.counters[q.key],q.goal);
+  if(cur<q.goal||S.claimed.includes(id)) return;
+  S.claimed.push(id); S.balance+=q.reward; save(); renderQuests(); render();
 }
 
-function toggleMenu() {
-  const m = document.getElementById('menu');
-  if (!m.classList.contains('hidden')) { m.classList.add('hidden'); return; }
-  document.getElementById('menuSheet').innerHTML =
-    MENU.map(x => '<button class="mi' + (x.k === activeScreen ? ' active' : '') + '" onclick="showScreen(\'' + x.k + '\');toggleMenu()">' + x.icon + ' ' + x.label + '</button>').join('') +
-    '<button class="mi" style="color:#ff5470" onclick="logout()">🚪 Выйти</button>';
-  m.classList.remove('hidden');
+let invFilterClass=-1, invFilterPrice=0;
+function renderInv(){
+  const fc=document.getElementById('invfclass'), fp=document.getElementById('invfprice');
+  const classes=['Все','Джекпот','Эпич.','Редкие','Красивые','Обычные'];
+  fc.innerHTML=classes.map((c,i)=>`<button class="chip ${ (i-1)===invFilterClass?'on':'' }" onclick="invFilterClass=${i-1};renderInv()">${c}</button>`).join('');
+  const prices=[0,100,500,2500,10000];
+  fp.innerHTML=['Любая цена','до 100','до 500','до 2 500','до 10 000'].map((t,i)=>`<button class="chip ${ invFilterPrice===prices[i]?'on':'' }" onclick="invFilterPrice=${prices[i]};renderInv()">${t}</button>`).join('');
+  let items=S.inv.filter(n=>invFilterClass<0||n.r===invFilterClass).filter(n=>invFilterPrice===0||RARITIES[n.r].price<=invFilterPrice);
+  items.sort((a,b)=>RARITIES[a.r].price-RARITIES[b.r].price);
+  const total=items.reduce((a,n)=>a+RARITIES[n.r].price,0);
+  const btn=document.getElementById('sellallbtn');
+  btn.textContent=items.length?('Продать все ('+items.length+') — '+fmt(total)+' ₽'):'Продать все';
+  btn.disabled=!items.length;
+  btn.onclick=()=>sellAll(items);
+  document.getElementById('invlist').innerHTML=items.length?items.map(n=>
+    `<div class="item"><div class="rowflex"><div><b style="font-variant-numeric:tabular-nums">+7 (${n.s.slice(0,3)}) ${n.s.slice(3,6)}-${n.s.slice(6,8)}-${n.s.slice(8)}</b>
+      <div class="small" style="color:${RARITIES[n.r].color}">${RARITIES[n.r].name} · ${n.op}</div></div>
+      <button class="btn gold" onclick="sellOne('${n.s}')">${fmt(RARITIES[n.r].price)} ₽</button></div></div>`).join('')
+    :'<p class="small" style="text-align:center;padding:20px">Пусто. Крути номера!</p>';
+}
+function sellOne(s){
+  const n=S.inv.find(x=>x.s===s); if(!n) return;
+  S.balance+=RARITIES[n.r].price; S.daily.counters.sold++;
+  S.inv=S.inv.filter(x=>x.s!==s); S.top=S.top.filter(x=>x.s!==s);
+  save(); renderInv(); render();
+}
+function sellAll(items){
+  if(!items||!items.length) return;
+  const total=items.reduce((a,n)=>a+RARITIES[n.r].price,0);
+  if(!confirm('Продать '+items.length+' номеров за '+fmt(total)+' ₽?')) return;
+  const set=new Set(items.map(n=>n.s));
+  S.daily.counters.sold+=items.length;
+  S.balance+=total;
+  S.inv=S.inv.filter(x=>!set.has(x.s));
+  S.top=S.top.filter(x=>!set.has(x.s));
+  if(lastNumber&&set.has(lastNumber.s)){ lastNumber=null; lastRarity=null; document.getElementById('sellbtn').classList.add('hidden'); }
+  save(); renderInv(); render();
 }
 
-function logout() {
-  save();
-  acc = null; S = null; cur = null;
-  document.getElementById('menu').classList.add('hidden');
-  document.getElementById('app').classList.add('hidden');
-  document.getElementById('auth').classList.remove('hidden');
+function renderPhones(){
+  const el=document.getElementById('phonelist');
+  const groups={};
+  S.phones.forEach((ph,i)=>{ groups[ph.q]=(groups[ph.q]||0)+1; });
+  let html=PHONES.map((P,q)=>{
+    const count=groups[q]||0;
+    const active=S.activePhone!=null && S.phones[S.activePhone] && S.phones[S.activePhone].q===q;
+    return `<div class="item phonecard"><span class="ic">${P.ic}</span>
+      <div style="flex:1"><b>${P.q}</b>
+      <div class="small">Удача ×${P.luck.toFixed(2)} · в шкафу: ${count}</div></div>
+      <button class="btn ${active?'gray':'ghost'}" ${count?'':'disabled'} onclick="activatePhone(${q})">${active?'Активен':'Использовать'}</button></div>`;
+  }).join('');
+  html+='<p class="small" style="margin-top:14px">Телефоны падают из кейсов. Активный телефон повышает шанс редких номеров при крутке.</p>';
+  el.innerHTML=html;
+}
+function activatePhone(q){
+  const idx=S.phones.findIndex(p=>p.q===q);
+  S.activePhone = (S.activePhone!=null && S.phones[S.activePhone] && S.phones[S.activePhone].q===q) ? null : idx;
+  save(); renderPhones(); render();
 }
 
-/* ---------- запуск ---------- */
+function renderCases(){
+  const el=document.getElementById('caselist');
+  el.innerHTML=CASES.map((c,i)=>{
+    const afford=S.balance>=c.price;
+    return `<div class="case"><div class="rowflex"><div><b style="font-size:16px">${c.ic} ${c.name}</b>
+      <div class="small" style="margin-top:6px">Обычный ${c.w[4]}% · Хороший ${c.w[3]}% · Редкий ${c.w[2]}% · Эпический ${c.w[1]}% · 💎 ${c.w[0]}%</div></div>
+      <button class="btn gold" ${afford?'':'disabled'} onclick="openCase(${i})">${fmt(c.price)} ₽</button></div></div>`;
+  }).join('');
+}
+function openCase(i){
+  const c=CASES[i]; if(S.balance<c.price) return;
+  S.balance-=c.price;
+  const sum=c.w.reduce((a,b)=>a+b,0); let r=Math.random()*sum, q=4;
+  for(let k=0;k<5;k++){ r-=c.w[k]; if(r<=0){ q=k; break; } }
+  S.phones.push({q:q, t:Date.now()});
+  save(); renderCases(); render();
+  const names=['💎 Легендарный!','Эпический телефон!','Редкий телефон','Хороший телефон','Обычный телефон'];
+  alert('Из кейса выпал: '+names[q]+' ('+PHONES[q].q+')');
+}
 
-(function init() {
-  const u = tgUser();
-  if (u) startAccount(Object.assign({}, u, {guest: false}));
-})();
+function renderTop(){
+  const el=document.getElementById('toplist');
+  el.innerHTML=S.top.length?S.top.map((n,i)=>
+    `<div class="item"><div class="rowflex"><div><b>${i+1}. +7 (${n.s.slice(0,3)}) ${n.s.slice(3,6)}-${n.s.slice(6,8)}-${n.s.slice(8)}</b>
+      <div class="small" style="color:${RARITIES[n.r].color}">${RARITIES[n.r].name} · ${n.op}</div></div>
+      <span style="color:#ffd54a;font-weight:700">${fmt(RARITIES[n.r].price)} ₽</span></div></div>`).join('')
+    :'<p class="small" style="text-align:center;padding:20px">Топ пуст. Крути!</p>';
+}
+function renderCatalog(){
+  const el=document.getElementById('catlist');
+  const desc=[
+    ['👑 ДЖЕКПОТ','Все цифры одинаковые',100000],
+    ['🔥 ЭПИЧЕСКИЙ','Ряд из 7 подряд / палиндром / 4 подряд',10000],
+    ['🪞 РЕДКИЙ','Два триплета или 4 одинаковые подряд',2500],
+    ['💠 КРАСИВЫЙ','Триплет — 3 одинаковые подряд',500],
+    ['⬜ ОБЫЧНЫЙ','Без узора',50],
+  ];
+  el.innerHTML=desc.map(d=>`<div class="item"><div class="rowflex"><div><b style="color:${RARITIES[desc.indexOf(d)].color}">${d[0]}</b><div class="small" style="margin-top:4px">${d[1]}</div></div><span style="color:#ffd54a;font-weight:700">${fmt(d[2])} ₽</span></div></div>`).join('');
+}
+
+/* init */
+show('scr-login');
 </script>
 </body>
 </html>

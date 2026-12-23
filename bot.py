@@ -8,7 +8,7 @@ from aiogram.types import (
 )
 
 TOKEN = "9167141619:AAH9mQsKqSHj1yaSteKeZ4JJYoGGnJPgh1I"
-WEBAPP_URL = "https://твой-адрес-хостинга/phone_game.html"
+WEBAPP_URL = "https://bot-1798018612-8063-haxuvcex.bothost.tech/"
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher()

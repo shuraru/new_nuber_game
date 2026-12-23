@@ -2,6 +2,9 @@ import os
 import asyncio
 import logging
 
+from dotenv import load_dotenv
+load_dotenv()
+
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -13,17 +16,18 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-# Токен: на хостинге задай BOT_TOKEN в настройках окружения,
-# иначе впиши его прямо в переменную ниже
-TOKEN = os.getenv("BOT_TOKEN", "9167141619:AAFOaX0D6mVq3mi-0lErZvP0Z7xv7w0E0JY")
-
-# Адрес Mini App: твой HTTPS-домен со страницей phone_game.html
-WEBAPP_URL = "https://shuraru.github.io/new_nuber_game"
+TOKEN = os.getenv("BOT_TOKEN", "")
+WEBAPP_URL = os.getenv("WEBAPP_URL", "")
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
+
+if not TOKEN:
+    raise SystemExit("BOT_TOKEN not set!")
+if not WEBAPP_URL.startswith("https://"):
+    raise SystemExit("WEBAPP_URL must start with https://")
 
 bot = Bot(
     token=TOKEN,
@@ -35,43 +39,52 @@ dp = Dispatcher()
 def menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="🎮 Играть",
-                    web_app=WebAppInfo(url=WEBAPP_URL),
-                )
-            ]
+            [InlineKeyboardButton(text="Играть", web_app=WebAppInfo(url=WEBAPP_URL))],
+            [InlineKeyboardButton(text="Как играть", callback_data="help")],
         ]
     )
 
 
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
-    text = (
-        "🎰 <b>Красивые номера телефонов</b>\n\n"
-        "У тебя есть стартовый капитал — крути номера, "
-        "выбивай редкие (триплеты, зеркала, ряды), "
-        "коллекционируй и продавай!\n\n"
-        "Нажми «Играть», чтобы начать 👇"
+    await message.answer(
+        "Генератор красивых номеров РФ\n\n"
+        "Крути номера, выбивай редкие:\n"
+        "- Триплеты - 3 одинаковые подряд\n"
+        "- Зеркала - 789-987\n"
+        "- Ряды - 1234567\n"
+        "- Джекпот - все цифры одинаковые!\n\n"
+        "Редкий номер = дорогая продажа\n"
+        "Нажимай Играть",
+        reply_markup=menu_keyboard(),
     )
-    await message.answer(text, reply_markup=menu_keyboard())
 
 
 @dp.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "💰 Крути номера — за крутку платишь.\n"
-        "💎 Чем реже номер — тем дороже его можно продать.\n"
-        "📦 Всё купленное лежит в инвентаре.\n"
-        "🏆 Поднимайся в топе игроков!",
+        "Крутка стоит 100 (внутриигровых).\n"
+        "Чем реже номер - тем выше цена продажи.\n"
+        "Прогресс хранится в самом приложении.\n"
+        "Топ лучших номеров - на вкладке Топ.",
         reply_markup=menu_keyboard(),
     )
+
+
+@dp.callback_query()
+async def any_callback(callback):
+    await callback.message.answer(
+        "Крутка - 100. Редкий номер - дорогая продажа.\n"
+        "Удачных круток!",
+        reply_markup=menu_keyboard(),
+    )
+    await callback.answer()
 
 
 @dp.message()
 async def any_message(message: Message):
     await message.answer(
-        "Нажми «Играть», чтобы открыть приложение 👇",
+        "Нажми Играть, чтобы открыть приложение",
         reply_markup=menu_keyboard(),
     )
 

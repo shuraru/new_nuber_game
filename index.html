@@ -2,435 +2,138 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Красивые номера — Telegram</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Генератор номеров</title>
 <style>
-:root{
-  --bg:#0e1117; --panel:#171c26; --panel2:#1f2530; --line:#2a3242;
-  --text:#e8ecf3; --muted:#8b94a7; --accent:#5b8cff; --gold:#f5b942;
-  --r1:#6b7686; --r2:#4fbf8f; --r3:#a86bff; --r4:#f5b942; --r5:#ff5b8c;
-}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI',Roboto,sans-serif;min-height:100vh;padding-bottom:90px}
-.screen{display:none;max-width:520px;margin:0 auto;padding:16px}
-.screen.active{display:block}
-h1{font-size:22px;margin-bottom:4px}
-h2{font-size:18px;margin:14px 0 10px}
-.sub{color:var(--muted);font-size:13px;margin-bottom:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.balance{font-size:20px;font-weight:700;color:var(--gold)}
-.btn{display:block;width:100%;padding:14px;border:none;border-radius:14px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:10px}
-.btn:active{transform:scale(.98)}
-.btn.gray{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
-.btn.small{width:auto;padding:8px 14px;font-size:13px;margin-top:0}
-.btn:disabled{opacity:.5;cursor:default}
-.phone{font-size:28px;font-weight:800;text-align:center;letter-spacing:1px;padding:20px 8px;background:var(--panel2);border-radius:14px;margin:12px 0}
-.phone .pref{color:var(--muted)}
-.phone .fmt{font-family:'Courier New',monospace}
-.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700}
-.pattern{color:var(--muted);font-size:13px;text-align:center;margin-top:6px}
-.price{font-size:15px;font-weight:700;color:var(--gold);text-align:center;margin-top:4px}
-.nav{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--line);display:flex;max-width:520px;margin:0 auto;z-index:10}
-.nav button{flex:1;background:none;border:none;color:var(--muted);padding:10px 0 14px;font-size:11px;cursor:pointer}
-.nav button.active{color:var(--accent)}
-.nav .ic{font-size:20px;display:block;margin-bottom:3px}
-.list-item{display:flex;justify-content:space-between;align-items:center;padding:12px;background:var(--panel2);border-radius:12px;margin-bottom:8px}
-.mono{font-family:'Courier New',monospace;font-weight:700;font-size:16px}
-.progress{height:8px;background:var(--panel2);border-radius:6px;overflow:hidden;margin-top:8px}
-.progress>div{height:100%;background:var(--accent);border-radius:6px}
-.empty{color:var(--muted);text-align:center;padding:30px 0}
-.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-80px);background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:10px 18px;border-radius:12px;font-size:14px;transition:.3s;z-index:99;max-width:90%}
-.toast.show{transform:translateX(-50%) translateY(0)}
-.big{font-size:26px;font-weight:800;color:var(--gold)}
-.dim{color:var(--muted);font-size:13px}
-@keyframes spin{0%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
-.spinning{animation:spin .25s linear infinite}
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, sans-serif; }
+  body { background: #0f1220; color: #fff; min-height: 100vh; padding: 16px; }
+  h1 { text-align: center; font-size: 22px; margin: 8px 0 16px; }
+  .balance { background: #1a1f35; border-radius: 14px; padding: 14px; text-align: center; margin-bottom: 16px; }
+  .balance .sum { font-size: 28px; font-weight: 700; color: #ffd54a; }
+  .screen { background: #1a1f35; border-radius: 16px; padding: 24px 12px; text-align: center; margin-bottom: 16px; }
+  .num { font-size: 30px; font-weight: 700; letter-spacing: 2px; min-height: 40px; }
+  .num .code { color: #8ea0ff; }
+  .rarity { margin-top: 8px; font-size: 14px; min-height: 20px; }
+  .btn { display: block; width: 100%; border: none; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 700; cursor: pointer; margin-bottom: 10px; }
+  .spin { background: linear-gradient(135deg, #6a5cff, #9a4cff); color: #fff; }
+  .spin:disabled { opacity: .5; }
+  .sell { background: #22304a; color: #ffd54a; }
+  .tabs { display: flex; gap: 8px; margin: 16px 0 10px; }
+  .tab { flex: 1; background: #1a1f35; border: none; border-radius: 10px; padding: 10px; color: #aab; font-size: 14px; cursor: pointer; }
+  .tab.active { background: #6a5cff; color: #fff; }
+  .item { background: #1a1f35; border-radius: 12px; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .item .price { color: #ffd54a; font-weight: 700; }
+  .hidden { display: none; }
 </style>
 </head>
 <body>
+<h1>Красивые номера</h1>
 
-<div id="scr-game" class="screen active">
-  <div class="card">
-    <div class="row">
-      <div>
-        <h1>🎰 Красивые номера</h1>
-        <div class="sub" id="who">игрок</div>
-      </div>
-      <div style="text-align:right">
-        <div class="balance" id="balance">5 000 ₽</div>
-        <div class="dim" id="level">Уровень 1</div>
-      </div>
-    </div>
-  </div>
+<div class="balance">Баланс: <span class="sum" id="balance">0</span> руб</div>
 
-  <div class="card" id="roll-card">
-    <div class="phone" id="phone"><span class="pref">+7</span> <span class="fmt">911 000-00-00</span></div>
-    <div style="text-align:center"><span class="badge" id="rarity" style="background:#2a3242;color:var(--muted)">— — —</span></div>
-    <div class="pattern" id="pattern">&nbsp;</div>
-    <div class="price" id="price">&nbsp;</div>
-    <button class="btn" id="spin">Крутить — 500 ₽</button>
-    <div class="dim" style="text-align:center;margin-top:8px">Прокруток: <span id="spin-count">0</span> · Лучший номер: <span id="best" class="mono" style="font-size:13px">—</span></div>
-  </div>
-
-  <div class="card">
-    <div class="row"><b>Всего номеров</b><span id="inv-count">0</span></div>
-    <div class="row" style="margin-top:6px"><b>Стоимость инвентаря</b><span class="price" id="inv-value">0 ₽</span></div>
-  </div>
+<div class="screen">
+  <div class="num"><span class="code">+7 (9__)</span> <span id="tail">___-__-__</span></div>
+  <div class="rarity" id="rarity"></div>
 </div>
 
-<div id="scr-inv" class="screen">
-  <h1>📦 Инвентарь</h1>
-  <div class="sub" id="inv-summary"></div>
-  <div id="inv-list"></div>
+<button class="btn spin" id="spinBtn" onclick="spin()">Крутить - 100</button>
+<button class="btn sell hidden" id="sellBtn" onclick="sell()">Продать</button>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('inv', this)">Инвентарь</button>
+  <button class="tab" onclick="showTab('top', this)">Топ</button>
 </div>
+<div id="inv"></div>
+<div id="top" class="hidden"></div>
 
-<div id="scr-quest" class="screen">
-  <h1>🎯 Задания</h1>
-  <div class="sub">Выполняй задания и получай награды</div>
-  <div id="quest-list"></div>
-</div>
-
-<div id="scr-top" class="screen">
-  <h1>🏆 Топ игроков</h1>
-  <div class="sub">Рейтинг по балансу и стоимости коллекции</div>
-  <div id="top-list"></div>
-</div>
-
-<div class="nav">
-  <button class="active" data-scr="game"><span class="ic">🎰</span>Крутка</button>
-  <button data-scr="inv"><span class="ic">📦</span>Инвентарь</button>
-  <button data-scr="quest"><span class="ic">🎯</span>Задания</button>
-  <button data-scr="top"><span class="ic">🏆</span>Топ</button>
-</div>
-
-<div class="toast" id="toast"></div>
-
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
-const tg = window.Telegram?.WebApp;
-if (tg) { try { tg.expand(); } catch(e){} }
-
-const RAR = [
-  {name:'Обычный',    color:'#6b7686', weight:55, mult:1},
-  {name:'Красивый',   color:'#4fbf8f', weight:27, mult:2.2},
-  {name:'Элитный',    color:'#a86bff', weight:13, mult:4.5},
-  {name:'Золотой',    color:'#f5b942', weight:4,  mult:9},
-  {name:'Платиновый', color:'#ff5b8c', weight:1,  mult:18},
+const RARITIES = [
+  {name:'ЛЕГЕНДАРНЫЙ (джекпот)', color:'#ffd54a', price:100000},
+  {name:'ЭПИЧЕСКИЙ (ряд/палиндром)', color:'#ff6a6a', price:10000},
+  {name:'РЕДКИЙ (зеркало)', color:'#9a4cff', price:2500},
+  {name:'КРАСИВЫЙ (триплет)', color:'#4cd6ff', price:500},
+  {name:'Обычный', color:'#8899bb', price:50},
 ];
+const SPIN_COST = 100;
+let tg = window.Telegram && window.Telegram.WebApp; if (tg) { tg.expand(); }
 
-const PREFS = [
-  {code:'900', prem:true},{code:'903',prem:true},{code:'905',prem:true},{code:'906',prem:true},
-  {code:'909', prem:true},{code:'917',prem:true},{code:'919',prem:true},{code:'921',prem:true},
-  {code:'925', prem:true},{code:'926',prem:true},{code:'927',prem:true},{code:'929',prem:true},
-  {code:'931', prem:true},{code:'939',prem:true},{code:'950',prem:false},{code:'951',prem:false},
-  {code:'952', prem:false},{code:'953',prem:false},{code:'960',prem:false},{code:'961',prem:false},
-  {code:'962', prem:false},{code:'963',prem:false},{code:'964',prem:false},{code:'965',prem:false},
-  {code:'977', prem:true},{code:'985',prem:true},{code:'988',prem:true},{code:'999',prem:true},
-  {code:'967', prem:false},{code:'968',prem:false},{code:'969',prem:false},{code:'977',prem:true},
-];
+let state = JSON.parse(localStorage.getItem('phonegen') || 'null')
+  || { balance: 1000, inventory: [] };
+if (!Array.isArray(state.inventory)) state.inventory = [];
+function save() { localStorage.setItem('phonegen', JSON.stringify(state)); }
+function fmt(n) { return n.toLocaleString('ru-RU'); }
 
-const QUESTS = [
-  {id:'q1', text:'Сделать 5 прокруток',       type:'spins', goal:5,    reward:1500},
-  {id:'q2', text:'Сделать 25 прокруток',      type:'spins', goal:25,   reward:4000},
-  {id:'q3', text:'Получить номер класса «Красивый»', type:'rarity', goal:1, reward:2500},
-  {id:'q4', text:'Получить номер класса «Элитный»',  type:'rarity', goal:2, reward:8000},
-  {id:'q5', text:'Собрать 10 номеров в инвентарь',   type:'count',  goal:10, reward:3000},
-  {id:'q6', text:'Продать номера на 10 000 ₽',       type:'earned', goal:10000, reward:5000},
-  {id:'q7', text:'Получить номер с триплетом (777)', type:'pattern', goal:1, reward:10000},
-];
-
-const HINTS = [
-  'Элитный номер появляется в 1 случае из 8',
-  'Триплет — самая дорогая комбинация',
-  'Премиальные коды (977, 999) ценятся выше',
-  'Прогресс сохраняется автоматически',
-  'Задания дают бонусные рубли',
-];
-
-let S = load();
-function load(){
-  try {
-    const raw = localStorage.getItem('phoneGameSave');
-    if (raw) return JSON.parse(raw);
-  } catch(e){}
-  return { money:5000, spins:0, totalSpins:0, inventory:[], earned:0,
-           rare:0, epic:0, triplets:0, quests:{}, name:null };
+function genNumber() {
+  let s = '9';
+  for (let i = 0; i < 9; i++) s += Math.floor(Math.random()*10);
+  return s;
 }
-function save(){ try{ localStorage.setItem('phoneGameSave', JSON.stringify(S)); }catch(e){} }
-
-function playerName(){
-  if (S.name) return S.name;
-  let n = null;
-  if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-    n = tg.initDataUnsafe.user.first_name || tg.initDataUnsafe.user.username;
-  }
-  if (!n) n = 'Игрок ' + Math.floor(1000 + Math.random()*9000);
-  S.name = n; save();
-  return n;
+function rate(s) {
+  const d = s.split('');
+  if (new Set(d).size === 1) return 0;
+  if (/^(\d)\1{6}$/.test(s.slice(1, 8))) return 0;
+  if (/(.)\1{2}/.test(s) && /(.)(?!\1)\1{2}/.test(s.slice(4))) return 1;
+  if (/01234567/.test(s) || /1234567/.test(s) || /2345678/.test(s) || /3456789/.test(s) || /5678901/.test(s)) return 1;
+  const x = s.slice(1, 8);
+  if (x === x.split('').reverse().join('')) return 1;
+  if (/(.)\1{2}/.test(s) && /(.)(?!\1)\1{2}/.test(s.slice(4))) return 2;
+  if (/(.)\1{2}/.test(s)) return 2;
+  if (/(.)\1{2}/.test(s.slice(3))) return 2;
+  return 3;
 }
+let lastNumber = null, lastRarity = null;
 
-function fmtMoney(x){ return x.toLocaleString('ru-RU') + ' ₽'; }
-function fmtPhone(p){
-  return `+7 <span class="fmt">${p.pref.slice(0,3)} ${p.a}-${p.b}-${p.c}</span>`;
+function renderNumber(s, r) {
+  document.getElementById('tail').textContent = s.slice(1,4)+'-'+s.slice(4,6)+'-'+s.slice(6);
+  const el = document.getElementById('rarity');
+  el.textContent = RARITIES[r].name;
+  el.style.color = RARITIES[r].color;
 }
-function phoneStr(p){ return '+7 ' + p.pref + ' ' + p.a + '-' + p.b + '-' + p.c; }
-
-function rollRarity(){
-  const total = RAR.reduce((s,r)=>s+r.weight,0);
-  let x = Math.random()*total;
-  for (let i=RAR.length-1;i>=0;i--){ x -= RAR[i].weight; if (x<0) return i; }
-  return 0;
+function render() {
+  document.getElementById('balance').textContent = fmt(state.balance);
+  document.getElementById('spinBtn').disabled = state.balance < SPIN_COST;
+  document.getElementById('inv').innerHTML = state.inventory.map((n, i) =>
+    '<div class="item"><span>+7 (' + n.s.slice(0,3) + ') ' + n.s.slice(3,6) + '-' + n.s.slice(6,8) + '-' + n.s.slice(8) +
+    ' <span style="color:' + RARITIES[n.r].color + ';font-size:12px"> ' + RARITIES[n.r].name.split(' ')[0] + '</span></span>' +
+    '<span class="price">' + fmt(RARITIES[n.r].price) + '</span></div>').join('')
+    || '<div style="color:#667;text-align:center;padding:16px">Пусто. Крути номера!</div>';
+  const top = [...state.inventory].sort((a,b) => RARITIES[b.r].price - RARITIES[a.r].price).slice(0,5);
+  document.getElementById('top').innerHTML = top.map((n, i) =>
+    '<div class="item"><span>' + (i+1) + '. +7 (' + n.s.slice(0,3) + ') ' + n.s.slice(3,6) + '-…</span>' +
+    '<span class="price">' + fmt(RARITIES[n.r].price) + '</span></div>').join('')
+    || '<div style="color:#667;text-align:center;padding:16px">Топ пуст.</div>';
 }
-
-function detectPattern(digits){
-  if (digits[0]===digits[1] && digits[1]===digits[2]) return {name:'Триплет', mult:14};
-  if (digits[3]===digits[4] && digits[4]===digits[5]) return {name:'Триплет', mult:14};
-  if (digits.every(d=>d===digits[0])) return {name:'Джекпот — все цифры одинаковые', mult:30};
-  let asc=1, desc=1;
-  for (let i=1;i<7;i++){
-    if (digits[i]===(digits[i-1]+1)%10) asc++;
-    if (digits[i]===(digits[i-1]+9)%10) desc++;
-  }
-  if (asc===7 || desc===7) return {name:'Ряд', mult:9};
-  if (asc>=4 || desc>=4)   return {name:'Почти ряд', mult:4};
-  if (digits[0]===digits[6] && digits[1]===digits[5] && digits[2]===digits[4])
-    return {name:'Зеркало', mult:6};
-  let pairs=0;
-  for (let i=0;i<9;i++){ if (digits[i]===digits[i+1]) pairs++; }
-  if (pairs===3) return {name:'Три пары', mult:7};
-  if (pairs===2) return {name:'Две пары', mult:3};
-  return {name:'Стандартный', mult:1};
+function spin() {
+  if (state.balance < SPIN_COST) return;
+  state.balance -= SPIN_COST;
+  const s = genNumber(), r = rate(s);
+  lastNumber = s; lastRarity = r;
+  renderNumber(s, r);
+  state.inventory.push({s, r});
+  save(); render();
+  if (r <= 1 && tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  document.getElementById('sellBtn').classList.remove('hidden');
 }
-
-function generatePhone(ri){
-  let tries = 0;
-  let digits, pat;
-  do {
-    digits = Array.from({length:7}, ()=>Math.floor(Math.random()*10));
-    pat = detectPattern(digits);
-    tries++;
-  } while (ri>=3 && pat.mult===1 && tries<50);
-  const pref = PREFS[Math.floor(Math.random()*PREFS.length)];
-  const a = digits.slice(0,3).join('');
-  const b = digits.slice(3,5).join('');
-  const c = digits.slice(5,7).join('');
-  const base = 300 + digits.reduce((s,d)=>s+d,0)*10;
-  let price = base * RAR[ri].mult * pat.mult;
-  if (pref.prem) price *= 1.7;
-  price = Math.round(price);
-  return {pref:pref.code, a, b, c, digits, ri, pattern:pat.name, mult:pat.mult, price, premium:pref.prem};
+function sell() {
+  if (lastNumber === null) return;
+  state.balance += RARITIES[lastRarity].price;
+  const idx = state.inventory.findIndex(n => n.s === lastNumber);
+  if (idx !== -1) state.inventory.splice(idx, 1);
+  lastNumber = null; lastRarity = null;
+  document.getElementById('rarity').textContent = '';
+  document.getElementById('tail').textContent = '___-__-__';
+  document.getElementById('sellBtn').classList.add('hidden');
+  save(); render();
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 }
-
-function toast(msg){
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(t._h);
-  t._h = setTimeout(()=>t.classList.remove('show'), 2200);
+function showTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('inv').classList.toggle('hidden', id !== 'inv');
+  document.getElementById('top').classList.toggle('hidden', id !== 'top');
 }
-
-const ROLLED = {phone:null};
-document.getElementById('spin').addEventListener('click', ()=>{
-  if (S.money < 500){ toast('❌ Не хватает денег на прокрутку'); return; }
-  S.money -= 500;
-  S.totalSpins++;
-  const ri = rollRarity();
-  const ph = generatePhone(ri);
-  ROLLED.phone = ph;
-  S.spins++;
-  if (ri===1) S.rare++;
-  if (ri===2) S.epic++;
-  if (ri>=3) S.rare = S.rare; // keep count separately
-  if (ph.mult===14) S.triplets++;
-  renderRoll(ph, ri);
-  renderAll();
-  save();
-  if (ri>=2) toast(`✨ ${RAR[ri].name} номер! +${fmtMoney(ph.price)}`);
-});
-
-function renderRoll(ph, ri){
-  const el = document.getElementById('phone');
-  el.classList.add('spinning');
-  setTimeout(()=>{
-    el.classList.remove('spinning');
-    el.innerHTML = fmtPhone(ph);
-    const b = document.getElementById('rarity');
-    b.textContent = RAR[ri].name;
-    b.style.background = RAR[ri].color + '33';
-    b.style.color = RAR[ri].color;
-    document.getElementById('pattern').textContent = 'Паттерн: ' + ph.pattern + (ph.premium?' · премиум-код':'');
-    document.getElementById('price').textContent = 'Оценка: ' + fmtMoney(ph.price);
-    const spinBtn = document.getElementById('spin');
-    if (!spinBtn.dataset.bound){
-      spinBtn.dataset.bound = '1';
-      spinBtn.insertAdjacentHTML('afterend','<button class="btn gray" id="take">В инвентарь</button><button class="btn gray" id="sell">Продать за 70%</button>');
-      document.getElementById('take').addEventListener('click', takePhone);
-      document.getElementById('sell').addEventListener('click', sellPhone);
-    }
-  }, 900);
-}
-
-function takePhone(){
-  if (!ROLLED.phone) return;
-  if (S.inventory.length >= 50){ toast('📦 Инвентарь полон (макс. 50)'); return; }
-  S.inventory.push(ROLLED.phone);
-  ROLLED.phone = null;
-  toast('✅ Номер добавлен в инвентарь');
-  document.getElementById('rarity').textContent = '— — —';
-  document.getElementById('pattern').textContent = ' ';
-  document.getElementById('price').textContent = ' ';
-  renderAll(); save();
-}
-
-function sellPhone(){
-  if (!ROLLED.phone) return;
-  const v = Math.round(ROLLED.phone.price*0.7);
-  S.money += v; S.earned += v;
-  ROLLED.phone = null;
-  toast('💰 Продано за ' + fmtMoney(v));
-  document.getElementById('rarity').textContent = '— — —';
-  document.getElementById('pattern').textContent = ' ';
-  document.getElementById('price').textContent = ' ';
-  renderAll(); save();
-}
-
-function sellFromInv(i){
-  const ph = S.inventory[i];
-  const v = Math.round(ph.price*0.7);
-  S.money += v; S.earned += v;
-  S.inventory.splice(i,1);
-  toast('💰 Продано за ' + fmtMoney(v));
-  renderAll(); save();
-}
-
-function invValue(){ return S.inventory.reduce((s,p)=>s+p.price,0); }
-function inventoryScore(){ return S.money + invValue(); }
-function level(){
-  return Math.min(20, 1 + Math.floor(inventoryScore()/100000));
-}
-function bestPhone(){
-  const all = S.inventory.slice();
-  if (ROLLED.phone) all.push(ROLLED.phone);
-  if (!all.length) return null;
-  return all.reduce((a,b)=>a.price>b.price?a:b);
-}
-
-function renderGame(){
-  document.getElementById('who').textContent = playerName();
-  document.getElementById('balance').textContent = fmtMoney(S.money);
-  document.getElementById('level').textContent = 'Уровень ' + level();
-  document.getElementById('spin').textContent = 'Крутить — 500 ₽';
-  document.getElementById('spin').disabled = S.money < 500;
-  document.getElementById('spin-count').textContent = S.totalSpins;
-  const b = bestPhone();
-  document.getElementById('best').textContent = b ? phoneStr(b) : '—';
-  document.getElementById('inv-count').textContent = S.inventory.length;
-  document.getElementById('inv-value').textContent = fmtMoney(invValue());
-}
-
-function renderInv(){
-  const sum = document.getElementById('inv-summary');
-  sum.textContent = S.inventory.length + ' номеров · оценка ' + fmtMoney(invValue());
-  const list = document.getElementById('inv-list');
-  list.innerHTML = '';
-  if (!S.inventory.length){
-    list.innerHTML = '<div class="empty">Пока пусто. Крути номера на главной!</div>';
-    return;
-  }
-  const sorted = S.inventory.map((p,i)=>({p,i})).sort((a,b)=>b.p.price-a.p.price);
-  sorted.forEach(({p,i})=>{
-    const r = RAR[p.ri];
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.innerHTML = `<div><div class="mono">${phoneStr(p)}</div>
-      <span class="badge" style="background:${r.color}33;color:${r.color}">${r.name}</span>
-      <span class="dim"> ${p.pattern}${p.premium?' · премиум':''}</span></div>
-      <div style="text-align:right"><div class="price">${fmtMoney(p.price)}</div>
-      <button class="btn small gray" data-i="${i}" style="margin-top:4px">Продать</button></div>`;
-    div.querySelector('button').addEventListener('click', ()=>sellFromInv(i));
-    list.appendChild(div);
-  });
-}
-
-function questProgress(q){
-  switch(q.type){
-    case 'spins': return S.totalSpins;
-    case 'rarity': return q.goal===1 ? S.rare : S.epic;
-    case 'count': return S.inventory.length;
-    case 'earned': return S.earned;
-    case 'pattern': return S.triplets;
-  }
-  return 0;
-}
-function renderQuests(){
-  const list = document.getElementById('quest-list');
-  list.innerHTML = '';
-  QUESTS.forEach(q=>{
-    const done = !!S.quests[q.id];
-    const val = Math.min(questProgress(q), q.goal);
-    const pct = Math.round(val/q.goal*100);
-    const div = document.createElement('div');
-    div.className = 'card';
-    div.innerHTML = `<div class="row">
-      <div style="flex:1"><b>${q.text}</b>
-        <div class="dim">${val} / ${q.goal}</div>
-        <div class="progress"><div style="width:${pct}%"></div></div>
-      </div>
-      <div style="text-align:right">
-        <div class="price">${fmtMoney(q.reward)}</div>
-        ${done?'<span class="badge" style="background:#4fbf8f33;color:#4fbf8f">Получено</span>'
-             :(val>=q.goal?'<button class="btn small">Забрать</button>':'')}
-      </div></div>`;
-    if (!done && val>=q.goal){
-      div.querySelector('button').addEventListener('click', ()=>{
-        S.quests[q.id] = true;
-        S.money += q.reward;
-        toast('🎁 Награда: ' + fmtMoney(q.reward));
-        renderAll(); save();
-      });
-    }
-    list.appendChild(div);
-  });
-}
-
-const BOTS = ['Алексей','Мария','Дмитрий','Анна','Сергей','Ольга','Иван','Катя','Никита','Вика'];
-function renderTop(){
-  const score = inventoryScore();
-  const others = BOTS.map((n,i)=>({
-    name:n, score: Math.max(2000, Math.round((110000 - i*9500) * (0.9 + Math.sin(Date.now()/86400000 + i)*0.1)))
-  })).sort((a,b)=>b.score-a.score);
-  let place = others.filter(o=>o.score>score).length + 1;
-  const rows = others.map((o,i)=>({name:o.name, score:o.score, place:i+1}));
-  rows.push({name:playerName()+' (вы)', score, place, me:true});
-  rows.sort((a,b)=>a.place-b.place);
-  const list = document.getElementById('top-list');
-  list.innerHTML = '';
-  rows.forEach(r=>{
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    const medal = r.place===1?'🥇':r.place===2?'🥈':r.place===3?'🥉':('#'+r.place);
-    div.innerHTML = `<div><b>${medal} ${r.name}</b></div><div class="price">${fmtMoney(r.score)}</div>`;
-    if (r.me) div.style.border = '1px solid var(--accent)';
-    list.appendChild(div);
-  });
-}
-
-function renderAll(){
-  renderGame(); renderInv(); renderQuests(); renderTop();
-  save();
-}
-
-document.querySelectorAll('.nav button').forEach(btn=>{
-  btn.addEventListener('click', ()=>{
-    document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
-    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-    document.getElementById('scr-'+btn.dataset.scr).classList.add('active');
-  });
-});
-
-renderAll();
+render();
 </script>
 </body>
 </html>

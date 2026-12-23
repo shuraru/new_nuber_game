@@ -18,7 +18,7 @@ from aiogram.types import (
 TOKEN = os.getenv("BOT_TOKEN", "9167141619:AAFOaX0D6mVq3mi-0lErZvP0Z7xv7w0E0JY")
 
 # Адрес Mini App: твой HTTPS-домен со страницей phone_game.html
-WEBAPP_URL = "https://bot-1798018612-8063-haxuvcex.bothost.tech"
+WEBAPP_URL = "https://shuraru.github.io/new_nuber_game"
 
 logging.basicConfig(
     level=logging.INFO,

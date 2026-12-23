@@ -1,100 +1,59 @@
-import os
-import asyncio
-import logging
+# -*- coding: utf-8 -*-
+"""PhoneGen bot — любая кнопка бота открывает игру."""
+import os, logging, asyncio
+from aiogram import Bot, Dispatcher, types
+from aiogram.filters import Command
+from dotenv import load_dotenv
 
-from aiogram import Bot, Dispatcher
-from aiogram.filters import CommandStart, Command
-from aiogram.types import (
-    Message,
-    ReplyKeyboardMarkup,
-    KeyboardButton,
-    WebAppInfo,
-)
-
-logging.basicConfig(level=logging.INFO)
-
-
-def load_env():
-    if os.path.exists(".env"):
-        with open(".env", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip())
-
-
-load_env()
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+load_dotenv()
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 
-bot = Bot(token=BOT_TOKEN) if BOT_TOKEN else None
+if not WEBAPP_URL:
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    if render_url:
+        WEBAPP_URL = render_url.rstrip("/") + "/static/index.html"
+
+logging.basicConfig(level=logging.INFO)
+bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
 
 
-def play_keyboard():
-    if WEBAPP_URL:
-        btn = KeyboardButton(text="🎮 Играть", web_app=WebAppInfo(url=WEBAPP_URL))
-        return ReplyKeyboardMarkup(
-            keyboard=[[btn]], resize_keyboard=True, input_field_placeholder="Команды бота"
-        )
-    return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="🎮 Играть")]], resize_keyboard=True)
+def game_kb() -> types.ReplyKeyboardMarkup:
+    """Все кнопки бота ведут в одно и то же приложение."""
+    rows = [
+        [types.KeyboardButton(text="🎮 Играть", web_app=types.WebAppInfo(url=WEBAPP_URL))],
+        [types.KeyboardButton(text="📦 Инвентарь", web_app=types.WebAppInfo(url=WEBAPP_URL)),
+         types.KeyboardButton(text="🎁 Кейсы", web_app=types.WebAppInfo(url=WEBAPP_URL))],
+        [types.KeyboardButton(text="🏆 Топ", web_app=types.WebAppInfo(url=WEBAPP_URL)),
+         types.KeyboardButton(text="⚙️ Настройки", web_app=types.WebAppInfo(url=WEBAPP_URL))],
+    ]
+    return types.ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
-@dp.message(CommandStart())
-async def cmd_start(message: Message):
+@dp.message(Command("start"))
+async def cmd_start(m: types.Message):
     if not WEBAPP_URL:
-        await message.answer(
-            "Игра готова, но адрес страницы не настроен.\n"
-            "Открой .env на хостинге и впиши:\n"
-            "WEBAPP_URL=https://адрес-твоего-хостинга/static/index.html\n"
-            "Затем перезапусти контейнер и нажми /start снова."
-        )
+        await m.answer("Задай WEBAPP_URL в .env — адрес страницы игры.")
         return
-    await message.answer(
-        "👋 Генератор мобильных номеров\n\n"
-        "Тапай по экрану — крути номера, продавай их, открывай кейсы и собирай шкаф телефонов.\n"
-        "Заходи 7 дней подряд — на 7-й день получишь iPhone SE.",
-        reply_markup=play_keyboard(),
-    )
-
-
-@dp.message(Command("help"))
-async def cmd_help(message: Message):
-    await message.answer(
-        "Как играть:\n"
-        "• Тап по экрану — крутка номера (100 ₽)\n"
-        "• Продавай номера в инвентаре или через автопродажу\n"
-        "• Кейсы — шанс на дорогие номера и телефоны\n"
-        "• Шкаф — вставляй симки в телефоны\n"
-        "• 7 дней входа — iPhone SE\n\n"
-        "Заходи через кнопку 🎮 Играть."
-    )
-
-
-@dp.message(F.web_app_data)
-async def web_app_data(message: Message):
-    await message.answer("Принято!")
+    await m.answer("Нажми любую кнопку — откроется игра. Крутка — тап по экрану.", reply_markup=game_kb())
 
 
 @dp.message()
-async def fallback(message: Message):
-    if message.text == "🎮 Играть":
-        await cmd_start(message)
+async def any_message(m: types.Message):
+    """Любое сообщение/кнопка — открываем игру."""
+    if not WEBAPP_URL:
+        await m.answer("Задай WEBAPP_URL в .env — адрес страницы игры.")
         return
-    await message.answer("Нажми /start или кнопку 🎮 Играть.")
+    await m.answer("Открываю игру 👇", reply_markup=game_kb())
 
 
 async def main():
     if not BOT_TOKEN:
-        raise SystemExit("Впиши BOT_TOKEN в файл .env")
-    if bot:
-        await dp.start_polling(bot)
+        raise SystemExit("BOT_TOKEN не задан в .env")
+    await bot.delete_webhook(drop_pending_updates=True)
+    await dp.start_polling(bot)
 
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except (KeyboardInterrupt, SystemExit):
-        pass
+    asyncio.run(main())

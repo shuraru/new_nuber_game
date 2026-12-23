@@ -2,138 +2,504 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Генератор номеров</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, sans-serif; }
-  body { background: #0f1220; color: #fff; min-height: 100vh; padding: 16px; }
-  h1 { text-align: center; font-size: 22px; margin: 8px 0 16px; }
-  .balance { background: #1a1f35; border-radius: 14px; padding: 14px; text-align: center; margin-bottom: 16px; }
-  .balance .sum { font-size: 28px; font-weight: 700; color: #ffd54a; }
-  .screen { background: #1a1f35; border-radius: 16px; padding: 24px 12px; text-align: center; margin-bottom: 16px; }
-  .num { font-size: 30px; font-weight: 700; letter-spacing: 2px; min-height: 40px; }
-  .num .code { color: #8ea0ff; }
-  .rarity { margin-top: 8px; font-size: 14px; min-height: 20px; }
-  .btn { display: block; width: 100%; border: none; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 700; cursor: pointer; margin-bottom: 10px; }
-  .spin { background: linear-gradient(135deg, #6a5cff, #9a4cff); color: #fff; }
-  .spin:disabled { opacity: .5; }
-  .sell { background: #22304a; color: #ffd54a; }
-  .tabs { display: flex; gap: 8px; margin: 16px 0 10px; }
-  .tab { flex: 1; background: #1a1f35; border: none; border-radius: 10px; padding: 10px; color: #aab; font-size: 14px; cursor: pointer; }
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { background: #0f1220; color: #fff; min-height: 100vh; padding: 14px; max-width: 520px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 20px; margin: 6px 0 4px; }
+  .who { text-align: center; font-size: 12px; color: #8891b0; margin-bottom: 12px; }
+  .who a { color: #9a8cff; cursor: pointer; }
+
+  .balance { background: #1a1f35; border-radius: 14px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .balance .sum { font-size: 22px; font-weight: 800; color: #ffd54a; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tab { flex: 1; background: #1a1f35; border: none; border-radius: 10px; padding: 9px 4px; color: #aab; font-size: 12.5px; cursor: pointer; }
   .tab.active { background: #6a5cff; color: #fff; }
-  .item { background: #1a1f35; border-radius: 12px; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
-  .item .price { color: #ffd54a; font-weight: 700; }
-  .hidden { display: none; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .card { background: #ffffff; color: #111; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; min-height: 128px; position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+  .card .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .opnum { font-size: 20px; font-weight: 800; line-height: 1; }
+  .opname { font-size: 11px; color: #777; margin-top: 2px; }
+  .region { font-size: 11px; color: #888; text-align: right; max-width: 110px; }
+  .number { text-align: center; font-size: 24px; font-weight: 800; letter-spacing: 1px; margin-top: auto; padding-top: 14px; white-space: nowrap; }
+  .bigness .number { font-size: 28px; }
+  .cardfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  .rarity-badge { font-size: 12px; font-weight: 700; }
+  .sellbtn { background: #111; color: #ffd54a; border: none; border-radius: 9px; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+  .btn { display: block; width: 100%; border: none; border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; margin: 12px 0 10px; }
+  .spin { background: linear-gradient(135deg, #6a5cff, #9a4cff); color: #fff; }
+  .spin:disabled { opacity: .45; }
+  .hint { text-align: center; font-size: 12px; color: #66708f; margin-bottom: 8px; }
+
+  .item { margin-bottom: 10px; }
+  .sortrow { display: flex; gap: 6px; margin-bottom: 10px; }
+  .sortbtn { flex: 1; background: #1a1f35; border: none; border-radius: 9px; padding: 8px 2px; color: #aab; font-size: 12px; cursor: pointer; }
+  .sortbtn.active { background: #2c3a63; color: #fff; }
+  .empty { color: #667; text-align: center; padding: 22px 10px; font-size: 14px; }
+
+  .quest { background: #1a1f35; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .quest .qt { font-size: 14px; font-weight: 600; }
+  .quest .qr { color: #ffd54a; font-size: 13px; font-weight: 700; margin-top: 3px; }
+  .bar { background: #2a2f4d; border-radius: 6px; height: 8px; margin-top: 8px; overflow: hidden; }
+  .bar div { height: 100%; background: #6a5cff; border-radius: 6px; }
+  .questdone { color: #6ee7a0; font-size: 12px; margin-top: 6px; }
+  .againbtn { background: none; border: 1px solid #4a5480; color: #aab; border-radius: 8px; padding: 5px 12px; font-size: 12px; cursor: pointer; margin-top: 6px; }
+
+  .topitem { display: flex; justify-content: space-between; align-items: center; background: #1a1f35; border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; font-size: 14px; }
+  .topitem .num { font-weight: 700; }
+  .topitem .price { color: #ffd54a; font-weight: 700; }
+
+  .authbox { background: #1a1f35; border-radius: 16px; padding: 20px; margin-top: 30px; }
+  .authbox h2 { font-size: 18px; margin-bottom: 14px; text-align: center; }
+  .authbox input { width: 100%; background: #0f1220; border: 1px solid #333a5e; color: #fff; border-radius: 10px; padding: 12px; font-size: 15px; margin-bottom: 10px; outline: none; }
+  .authbox input:focus { border-color: #6a5cff; }
+  .authbox .btn { margin: 4px 0 8px; }
+  .a-err { color: #ff7a7a; font-size: 13px; min-height: 18px; margin-bottom: 6px; }
+  .switch { text-align: center; font-size: 13px; color: #8891b0; cursor: pointer; margin-top: 4px; }
+  .tgbtn { background: #2aabee; color: #fff; }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<h1>Красивые номера</h1>
 
-<div class="balance">Баланс: <span class="sum" id="balance">0</span> руб</div>
-
-<div class="screen">
-  <div class="num"><span class="code">+7 (9__)</span> <span id="tail">___-__-__</span></div>
-  <div class="rarity" id="rarity"></div>
+<!-- ЭКРАН АВТОРИЗАЦИИ -->
+<div id="authScreen" class="hidden">
+  <h1>🎰 Генератор номеров</h1>
+  <div class="authbox">
+    <h2 id="authTitle">Регистрация</h2>
+    <input id="authName" placeholder="Имя игрока" maxlength="20" autocomplete="off">
+    <input id="authPin" placeholder="ПИН-код (4 цифры)" maxlength="4" inputmode="numeric" autocomplete="off">
+    <div class="a-err" id="authErr"></div>
+    <button class="btn spin" id="authMainBtn" onclick="authMain()">Создать аккаунт</button>
+    <button class="btn tgbtn hidden" id="tgAuthBtn" onclick="authTelegram()">Войти через Telegram</button>
+    <div class="switch" id="authSwitch" onclick="toggleAuthMode()">Уже есть аккаунт? Войти</div>
+  </div>
 </div>
 
-<button class="btn spin" id="spinBtn" onclick="spin()">Крутить - 100</button>
-<button class="btn sell hidden" id="sellBtn" onclick="sell()">Продать</button>
+<!-- ИГРА -->
+<div id="gameScreen" class="hidden">
+  <h1>🎰 Красивые номера</h1>
+  <div class="who">Игрок: <b id="whoName"></b> · <a onclick="logout()">выйти</a></div>
+  <div class="balance"><span>Баланс</span><span class="sum" id="balance">0 ₽</span></div>
 
-<div class="tabs">
-  <button class="tab active" onclick="showTab('inv', this)">Инвентарь</button>
-  <button class="tab" onclick="showTab('top', this)">Топ</button>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('play', this)">🎰 Играть</button>
+    <button class="tab" onclick="showTab('inv', this)">📦 Инвентарь</button>
+    <button class="tab" onclick="showTab('quests', this)">📋 Задания</button>
+    <button class="tab" onclick="showTab('top', this)">🏆 Топ</button>
+  </div>
+
+  <div id="page-play" class="page active">
+    <div class="card bigness" id="mainCard">
+      <div class="top">
+        <div><div class="opnum" id="mcCode">— — —</div><div class="opname" id="mcOp"></div></div>
+        <div class="region" id="mcRegion"></div>
+      </div>
+      <div class="number" id="mcNumber">+7 (—__) ___-__-__</div>
+      <div class="cardfoot"><span class="rarity-badge" id="mcRarity"></span><span id="mcPrice"></span></div>
+    </div>
+    <button class="btn spin" id="spinBtn" onclick="spin()">🎰 Крутить — 100 ₽</button>
+    <div class="hint">Редкий номер = дорогая продажа. Джекпот — 100 000 ₽!</div>
+  </div>
+
+  <div id="page-inv" class="page">
+    <div class="sortrow">
+      <button class="sortbtn active" onclick="setSort('price', this)">По цене</button>
+      <button class="sortbtn" onclick="setSort('rarity', this)">По редкости</button>
+      <button class="sortbtn" onclick="setSort('date', this)">По дате</button>
+    </div>
+    <div id="invList"></div>
+  </div>
+
+  <div id="page-quests" class="page">
+    <div id="questList"></div>
+  </div>
+
+  <div id="page-top" class="page">
+    <div id="topList"></div>
+  </div>
 </div>
-<div id="inv"></div>
-<div id="top" class="hidden"></div>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
+// ---------- ДАННЫЕ ----------
 const RARITIES = [
-  {name:'ЛЕГЕНДАРНЫЙ (джекпот)', color:'#ffd54a', price:100000},
-  {name:'ЭПИЧЕСКИЙ (ряд/палиндром)', color:'#ff6a6a', price:10000},
-  {name:'РЕДКИЙ (зеркало)', color:'#9a4cff', price:2500},
-  {name:'КРАСИВЫЙ (триплет)', color:'#4cd6ff', price:500},
-  {name:'Обычный', color:'#8899bb', price:50},
+  { name: "👑 ДЖЕКПОТ",        color: "#e6a800", price: 100000 },
+  { name: "🔥 ЭПИЧЕСКИЙ",      color: "#e53935", price: 10000 },
+  { name: "🪞 РЕДКИЙ",         color: "#8e24aa", price: 2500 },
+  { name: "💠 КРАСИВЫЙ",       color: "#0088d5", price: 500 },
+  { name: "⬜ Обычный",        color: "#9aa0a6", price: 50 }
 ];
 const SPIN_COST = 100;
-let tg = window.Telegram && window.Telegram.WebApp; if (tg) { tg.expand(); }
 
-let state = JSON.parse(localStorage.getItem('phonegen') || 'null')
-  || { balance: 1000, inventory: [] };
-if (!Array.isArray(state.inventory)) state.inventory = [];
-function save() { localStorage.setItem('phonegen', JSON.stringify(state)); }
-function fmt(n) { return n.toLocaleString('ru-RU'); }
+const OPERATORS = [
+  { name: "МТС",     color: "#e30611", codes: ["910","916","917","980","981","985"], regions: ["Москва","Московская обл.","Тверская обл.","Ярославская обл."] },
+  { name: "Билайн",  color: "#d9a400", codes: ["903","905","906","960","961","962"], regions: ["Москва","Воронежская обл.","Липецкая обл.","Тамбовская обл."] },
+  { name: "МегаФон", color: "#00a651", codes: ["920","921","922","925","926","929"], regions: ["Санкт-Петербург","Тверская обл.","Смоленская обл.","Владимирская обл."] },
+  { name: "Tele2",   color: "#37474f", codes: ["950","951","952","953","955"],       regions: ["Ростовская обл.","Краснодарский край","Волгоградская обл.","Астраханская обл."] },
+  { name: "Йота",    color: "#0091c9", codes: ["999","996","997"],                   regions: ["Москва","Санкт-Петербург","Новосибирская обл."] }
+];
 
-function genNumber() {
-  let s = '9';
-  for (let i = 0; i < 9; i++) s += Math.floor(Math.random()*10);
+const QUESTS = [
+  { id: "spin5",  title: "Сделать 5 круток",                 target: 5, reward: 300 },
+  { id: "sell3",  title: "Продать 3 номера",                 target: 3, reward: 500 },
+  { id: "rare",   title: "Выбить редкий номер или лучше",    target: 1, reward: 1000 },
+  { id: "epic",   title: "Выбить эпический номер",           target: 1, reward: 2500 },
+  { id: "legend", title: "Выбить джекпот",                   target: 1, reward: 10000 }
+];
+
+const RARITY_RANK = { 0: 0, 1: 1, 2: 2, 3: 3, 4: 4 };
+
+// ---------- ХРАНИЛИЩЕ ----------
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.expand(); } catch(e) {} }
+
+function loadUsers() { try { return JSON.parse(localStorage.getItem("pg_users") || "{}"); } catch(e) { return {}; } }
+function saveUsers(u) { localStorage.setItem("pg_users", JSON.stringify(u)); }
+
+function newUser(id, name, isTg) {
+  return {
+    id: id, name: name, tg: !!isTg, pin: null,
+    balance: 1000, inventory: [], records: [],
+    quests: {}, spins: 0, created: Date.now()
+  };
+}
+let users = loadUsers();
+let user = null;
+
+function save() { if (user) { users[user.id] = user; saveUsers(users); } }
+function fmt(n) { return n.toLocaleString("ru-RU"); }
+
+// ---------- АВТОРИЗАЦИЯ ----------
+let authModeRegister = true;
+
+function tgAccount() {
+  const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+  if (u && u.id) return { id: "tg" + u.id, name: (u.first_name || "Игрок") };
+  return null;
+}
+
+function enterUser(u) {
+  user = u;
+  localStorage.setItem("pg_session", u.id);
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("gameScreen").classList.remove("hidden");
+  document.getElementById("whoName").textContent = u.name;
+  renderAll();
+}
+
+function authTelegram() {
+  const acc = tgAccount();
+  if (!acc) return;
+  if (!users[acc.id]) { users[acc.id] = newUser(acc.id, acc.name, true); saveUsers(users); }
+  enterUser(users[acc.id]);
+}
+
+function authMain() {
+  const name = document.getElementById("authName").value.trim();
+  const pin = document.getElementById("authPin").value.trim();
+  const err = document.getElementById("authErr");
+  err.textContent = "";
+  if (name.length < 2) { err.textContent = "Имя: минимум 2 символа"; return; }
+  if (!/^\d{4}$/.test(pin)) { err.textContent = "ПИН: ровно 4 цифры"; return; }
+  const key = "loc_" + name.toLowerCase();
+  if (authModeRegister) {
+    if (users[key]) { err.textContent = "Такое имя уже занято"; return; }
+    users[key] = newUser(key, name, false);
+    users[key].pin = pin;
+    saveUsers(users);
+    enterUser(users[key]);
+  } else {
+    const u = users[key];
+    if (!u || u.tg) { err.textContent = "Аккаунт не найден"; return; }
+    if (u.pin !== pin) { err.textContent = "Неверный ПИН-код"; return; }
+    enterUser(u);
+  }
+}
+
+function toggleAuthMode() {
+  authModeRegister = !authModeRegister;
+  document.getElementById("authTitle").textContent = authModeRegister ? "Регистрация" : "Вход";
+  document.getElementById("authMainBtn").textContent = authModeRegister ? "Создать аккаунт" : "Войти";
+  document.getElementById("authSwitch").textContent = authModeRegister ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться";
+  document.getElementById("authErr").textContent = "";
+}
+
+function logout() {
+  localStorage.removeItem("pg_session");
+  user = null;
+  document.getElementById("gameScreen").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+  showAuthScreen();
+}
+
+function showAuthScreen() {
+  const acc = tgAccount();
+  const tgBtn = document.getElementById("tgAuthBtn");
+  if (acc) {
+    tgBtn.classList.remove("hidden");
+    tgBtn.textContent = "Войти как " + acc.name + " (Telegram)";
+    // авто-вход один раз, чтобы не мешать перелогину
+    if (!localStorage.getItem("pg_tg_skipped")) { authTelegram(); return; }
+  } else {
+    tgBtn.classList.add("hidden");
+  }
+}
+
+// ---------- ИГРОВАЯ ЛОГИКА ----------
+function genDigits() {
+  let s = "9";
+  for (let i = 0; i < 9; i++) s += Math.floor(Math.random() * 10);
   return s;
 }
-function rate(s) {
-  const d = s.split('');
-  if (new Set(d).size === 1) return 0;
-  if (/^(\d)\1{6}$/.test(s.slice(1, 8))) return 0;
-  if (/(.)\1{2}/.test(s) && /(.)(?!\1)\1{2}/.test(s.slice(4))) return 1;
-  if (/01234567/.test(s) || /1234567/.test(s) || /2345678/.test(s) || /3456789/.test(s) || /5678901/.test(s)) return 1;
-  const x = s.slice(1, 8);
-  if (x === x.split('').reverse().join('')) return 1;
-  if (/(.)\1{2}/.test(s) && /(.)(?!\1)\1{2}/.test(s.slice(4))) return 2;
-  if (/(.)\1{2}/.test(s)) return 2;
-  if (/(.)\1{2}/.test(s.slice(3))) return 2;
-  return 3;
-}
-let lastNumber = null, lastRarity = null;
 
-function renderNumber(s, r) {
-  document.getElementById('tail').textContent = s.slice(1,4)+'-'+s.slice(4,6)+'-'+s.slice(6);
-  const el = document.getElementById('rarity');
-  el.textContent = RARITIES[r].name;
-  el.style.color = RARITIES[r].color;
+function maxRun(s) {
+  let best = 1, cur = 1;
+  for (let i = 1; i < s.length; i++) {
+    cur = (s[i] === s[i-1]) ? cur + 1 : 1;
+    if (cur > best) best = cur;
+  }
+  return best;
 }
-function render() {
-  document.getElementById('balance').textContent = fmt(state.balance);
-  document.getElementById('spinBtn').disabled = state.balance < SPIN_COST;
-  document.getElementById('inv').innerHTML = state.inventory.map((n, i) =>
-    '<div class="item"><span>+7 (' + n.s.slice(0,3) + ') ' + n.s.slice(3,6) + '-' + n.s.slice(6,8) + '-' + n.s.slice(8) +
-    ' <span style="color:' + RARITIES[n.r].color + ';font-size:12px"> ' + RARITIES[n.r].name.split(' ')[0] + '</span></span>' +
-    '<span class="price">' + fmt(RARITIES[n.r].price) + '</span></div>').join('')
-    || '<div style="color:#667;text-align:center;padding:16px">Пусто. Крути номера!</div>';
-  const top = [...state.inventory].sort((a,b) => RARITIES[b.r].price - RARITIES[a.r].price).slice(0,5);
-  document.getElementById('top').innerHTML = top.map((n, i) =>
-    '<div class="item"><span>' + (i+1) + '. +7 (' + n.s.slice(0,3) + ') ' + n.s.slice(3,6) + '-…</span>' +
-    '<span class="price">' + fmt(RARITIES[n.r].price) + '</span></div>').join('')
-    || '<div style="color:#667;text-align:center;padding:16px">Топ пуст.</div>';
+
+function countTriplets(s) {
+  let c = 0;
+  for (let i = 0; i + 2 < s.length; i++) {
+    if (s[i] === s[i+1] && s[i+1] === s[i+2] && (i === 0 || s[i-1] !== s[i])) c++;
+  }
+  return c;
 }
+
+function hasRun(s, len, asc) {
+  for (let start = 0; start + len <= s.length; start++) {
+    let ok = true;
+    for (let i = 1; i < len; i++) {
+      const a = s.charCodeAt(start + i - 1), b = s.charCodeAt(start + i);
+      if ((asc && b !== a + 1) || (!asc && b !== a - 1)) { ok = false; break; }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
+function isPalindrome7(s) {
+  for (let start = 0; start + 7 <= s.length; start++) {
+    const w = s.slice(start, start + 7);
+    if (w === w.split("").reverse().join("")) return true;
+  }
+  return false;
+}
+
+function rate(s) {
+  const d = s.split("");
+  const uniq = new Set(d).size;
+  if (uniq === 1) return 0;                       // все 10 одинаковые — джекпот
+  const run = maxRun(s);
+  if (run >= 7) return 1;                          // 7 одинаковых подряд — эпик
+  if (hasRun(s, 7, true) || hasRun(s, 7, false)) return 1;   // ряд из 7 — эпик
+  if (isPalindrome7(s)) return 1;                  // палиндром из 7 — эпик
+  const trips = countTriplets(s);
+  if (trips >= 2 || run >= 4) return 2;            // два триплета или 4 подряд — редкий
+  if (trips === 1) return 3;                       // триплет — красивый
+  return 4;
+}
+
+function genPhone() {
+  const op = OPERATORS[Math.floor(Math.random() * OPERATORS.length)];
+  const code = op.codes[Math.floor(Math.random() * op.codes.length)];
+  const region = op.regions[Math.floor(Math.random() * op.regions.length)];
+  let s = code;
+  for (let i = 0; i < 7; i++) s += Math.floor(Math.random() * 10);
+  return { s: s, op: op.name, opColor: op.color, code: code, region: region };
+}
+
+function fmtFull(s) {
+  return "+7 (" + s.slice(0,3) + ") " + s.slice(3,6) + "-" + s.slice(6,8) + "-" + s.slice(8,10);
+}
+
+function haptic(kind) {
+  if (tg && tg.HapticFeedback) {
+    try { tg.HapticFeedback.notificationOccurred(kind); } catch(e) {}
+  }
+}
+
+// ---------- ЗАДАНИЯ ----------
+function bumpQuest(id, amount) {
+  const q = user.quests[id] || { progress: 0, done: false };
+  if (q.done) return;
+  q.progress += amount;
+  const def = QUESTS.find(x => x.id === id);
+  if (q.progress >= def.target) {
+    q.progress = def.target;
+    q.done = true;
+    user.balance += def.reward;
+  }
+  user.quests[id] = q;
+  save();
+}
+
+function questData(id) { return user.quests[id] || { progress: 0, done: false }; }
+
+// ---------- РЕНДЕР ----------
+let current = null;   // текущий номер на главной карточке
+let sortMode = "price";
+
+function renderMain() {
+  const el = (id) => document.getElementById(id);
+  if (current) {
+    el("mcCode").textContent = current.code;
+    el("mcCode").style.color = current.opColor;
+    el("mcOp").textContent = current.op;
+    el("mcRegion").textContent = current.region;
+    el("mcNumber").textContent = fmtFull(current.s);
+    const r = RARITIES[current.r];
+    el("mcRarity").textContent = r.name;
+    el("mcRarity").style.color = r.color;
+    el("mcPrice").textContent = fmt(r.price) + " ₽";
+  } else {
+    el("mcCode").textContent = "— — —";
+    el("mcCode").style.color = "#999";
+    el("mcOp").textContent = "";
+    el("mcRegion").textContent = "";
+    el("mcNumber").textContent = "+7 (—__) ___-__-__";
+    el("mcRarity").textContent = "";
+    el("mcPrice").textContent = "";
+  }
+}
+
+function renderBalance() {
+  document.getElementById("balance").textContent = fmt(user.balance) + " ₽";
+  document.getElementById("spinBtn").disabled = user.balance < SPIN_COST;
+}
+
+function sortedInv() {
+  const arr = user.inventory.slice();
+  if (sortMode === "price") arr.sort((a, b) => RARITIES[b.r].price - RARITIES[a.r].price);
+  else if (sortMode === "rarity") arr.sort((a, b) => RARITY_RANK[a.r] - RARITY_RANK[b.r] || RARITIES[b.r].price - RARITIES[a.r].price);
+  else arr.sort((a, b) => b.t - a.t);
+  return arr;
+}
+
+function cardHTML(p, idx) {
+  const r = RARITIES[p.r];
+  return '<div class="card item" style="border-left: 5px solid ' + r.color + ';">' +
+    '<div class="top">' +
+      '<div><div class="opnum" style="color:' + p.opColor + '">' + p.code + '</div><div class="opname">' + p.op + '</div></div>' +
+      '<div class="region">' + p.region + '</div>' +
+    '</div>' +
+    '<div class="number">' + fmtFull(p.s) + '</div>' +
+    '<div class="cardfoot">' +
+      '<span class="rarity-badge" style="color:' + r.color + '">' + r.name + '</span>' +
+      '<button class="sellbtn" onclick="sell(' + idx + ')">Продать ' + fmt(r.price) + ' ₽</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderInv() {
+  const list = sortedInv();
+  document.getElementById("invList").innerHTML = list.length
+    ? list.map(p => cardHTML(p, user.inventory.indexOf(p))).join("")
+    : '<div class="empty">Инвентарь пуст.<br>Крути номера на вкладке «Играть»!</div>';
+}
+
+function renderQuests() {
+  document.getElementById("questList").innerHTML = QUESTS.map(def => {
+    const q = questData(def.id);
+    const pct = Math.min(100, Math.round(q.progress / def.target * 100));
+    let foot;
+    if (q.done) {
+      foot = '<div class="questdone">✔ Выполнено! Награда получена</div>' +
+             '<button class="againbtn" onclick="resetQuest(\'' + def.id + '\')">Взять заново</button>';
+    } else {
+      foot = '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
+             '<div style="font-size:12px;color:#8891b0;margin-top:5px">' + q.progress + ' / ' + def.target + '</div>';
+    }
+    return '<div class="quest"><div class="qt">' + def.title + '</div>' +
+           '<div class="qr">Награда: ' + fmt(def.reward) + ' ₽</div>' + foot + '</div>';
+  }).join("");
+}
+
+function renderTop() {
+  const recs = (user.records || []).slice().sort((a, b) => RARITIES[b.r].price - RARITIES[a.r].price).slice(0, 10);
+  document.getElementById("topList").innerHTML = recs.length
+    ? recs.map((p, i) =>
+        '<div class="topitem"><span>' + (i + 1) + '. <span class="num">' + fmtFull(p.s) + '</span></span>' +
+        '<span class="price" style="color:' + RARITIES[p.r].color + '">' + fmt(RARITIES[p.r].price) + ' ₽</span></div>'
+      ).join("")
+    : '<div class="empty">Пока пусто.<br>Твои лучшие номера появятся здесь.</div>';
+}
+
+function renderAll() { renderBalance(); renderMain(); renderInv(); renderQuests(); renderTop(); }
+
+// ---------- ДЕЙСТВИЯ ----------
 function spin() {
-  if (state.balance < SPIN_COST) return;
-  state.balance -= SPIN_COST;
-  const s = genNumber(), r = rate(s);
-  lastNumber = s; lastRarity = r;
-  renderNumber(s, r);
-  state.inventory.push({s, r});
-  save(); render();
-  if (r <= 1 && tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-  document.getElementById('sellBtn').classList.remove('hidden');
+  if (user.balance < SPIN_COST) return;
+  user.balance -= SPIN_COST;
+  const p = genPhone();
+  p.r = rate(p.s);
+  p.t = Date.now();
+  current = p;
+  user.inventory.push(p);
+  user.records.push({ s: p.s, r: p.r, t: p.t });
+  if (user.records.length > 30) {
+    user.records.sort((a, b) => RARITIES[b.r].price - RARITIES[a.r].price);
+    user.records = user.records.slice(0, 30);
+  }
+  user.spins++;
+  bumpQuest("spin5", 1);
+  if (p.r <= 2) bumpQuest("rare", 1);
+  if (p.r === 1) bumpQuest("epic", 1);
+  if (p.r === 0) bumpQuest("legend", 1);
+  save();
+  renderAll();
+  haptic(p.r <= 2 ? "success" : "light");
 }
-function sell() {
-  if (lastNumber === null) return;
-  state.balance += RARITIES[lastRarity].price;
-  const idx = state.inventory.findIndex(n => n.s === lastNumber);
-  if (idx !== -1) state.inventory.splice(idx, 1);
-  lastNumber = null; lastRarity = null;
-  document.getElementById('rarity').textContent = '';
-  document.getElementById('tail').textContent = '___-__-__';
-  document.getElementById('sellBtn').classList.add('hidden');
-  save(); render();
-  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+
+function sell(idx) {
+  const p = user.inventory[idx];
+  if (!p) return;
+  user.balance += RARITIES[p.r].price;
+  user.inventory.splice(idx, 1);
+  if (current && current.s === p.s && current.t === p.t) current = null;
+  bumpQuest("sell3", 1);
+  save();
+  renderAll();
+  haptic("success");
 }
+
+function setSort(mode, btn) {
+  sortMode = mode;
+  document.querySelectorAll(".sortbtn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  renderInv();
+}
+
+function resetQuest(id) {
+  user.quests[id] = { progress: 0, done: false };
+  save();
+  renderQuests();
+}
+
 function showTab(id, btn) {
-  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  document.getElementById('inv').classList.toggle('hidden', id !== 'inv');
-  document.getElementById('top').classList.toggle('hidden', id !== 'top');
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById("page-" + id).classList.add("active");
 }
-render();
+
+// ---------- СТАРТ ----------
+const acc = tgAccount();
+if (acc && users[acc.id]) {
+  enterUser(users[acc.id]);
+} else {
+  showAuthScreen();
+}
 </script>
 </body>
 </html>

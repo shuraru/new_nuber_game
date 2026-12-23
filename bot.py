@@ -25,9 +25,9 @@ logging.basicConfig(
 )
 
 if not TOKEN:
-    raise SystemExit("BOT_TOKEN not set!")
+    raise SystemExit("BOT_TOKEN не задан! Проверь .env")
 if not WEBAPP_URL.startswith("https://"):
-    raise SystemExit("WEBAPP_URL must start with https://")
+    raise SystemExit("WEBAPP_URL должен начинаться с https:// — проверь .env")
 
 bot = Bot(
     token=TOKEN,
@@ -39,8 +39,8 @@ dp = Dispatcher()
 def menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="Играть", web_app=WebAppInfo(url=WEBAPP_URL))],
-            [InlineKeyboardButton(text="Как играть", callback_data="help")],
+            [InlineKeyboardButton(text="🎮 Играть", web_app=WebAppInfo(url=WEBAPP_URL))],
+            [InlineKeyboardButton(text="🏆 Как играть", callback_data="help")],
         ]
     )
 
@@ -48,14 +48,13 @@ def menu_keyboard() -> InlineKeyboardMarkup:
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
     await message.answer(
-        "Генератор красивых номеров РФ\n\n"
-        "Крути номера, выбивай редкие:\n"
-        "- Триплеты - 3 одинаковые подряд\n"
-        "- Зеркала - 789-987\n"
-        "- Ряды - 1234567\n"
-        "- Джекпот - все цифры одинаковые!\n\n"
-        "Редкий номер = дорогая продажа\n"
-        "Нажимай Играть",
+        "🎰 <b>Генератор красивых номеров РФ</b>\n\n"
+        "Крути номера, выполняй задания, продавай редкие:\n"
+        "• 👑 Джекпот — все цифры одинаковые\n"
+        "• 🔥 Эпические — ряды и палиндромы\n"
+        "• 💠 Красивые — триплеты\n\n"
+        "Вход в игру — через Telegram, топ ждёт!\n"
+        "Нажимай «Играть» 👇",
         reply_markup=menu_keyboard(),
     )
 
@@ -63,10 +62,10 @@ async def cmd_start(message: Message):
 @dp.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "Крутка стоит 100 (внутриигровых).\n"
-        "Чем реже номер - тем выше цена продажи.\n"
-        "Прогресс хранится в самом приложении.\n"
-        "Топ лучших номеров - на вкладке Топ.",
+        "💰 Крутка стоит 100 ₽ (внутриигровых).\n"
+        "💎 Чем реже номер — тем выше цена продажи.\n"
+        "📋 Выполняй задания и получай бонусы.\n"
+        "🏆 Топ лучших номеров — в приложении.",
         reply_markup=menu_keyboard(),
     )
 
@@ -74,7 +73,7 @@ async def cmd_help(message: Message):
 @dp.callback_query()
 async def any_callback(callback):
     await callback.message.answer(
-        "Крутка - 100. Редкий номер - дорогая продажа.\n"
+        "💰 Крутка — 100 ₽. Редкий номер — дорогая продажа.\n"
         "Удачных круток!",
         reply_markup=menu_keyboard(),
     )
@@ -84,7 +83,7 @@ async def any_callback(callback):
 @dp.message()
 async def any_message(message: Message):
     await message.answer(
-        "Нажми Играть, чтобы открыть приложение",
+        "Нажми «Играть», чтобы открыть приложение 👇",
         reply_markup=menu_keyboard(),
     )
 

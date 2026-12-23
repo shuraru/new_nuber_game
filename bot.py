@@ -7,7 +7,7 @@ from aiogram.types import (
     ReplyKeyboardMarkup, InlineKeyboardMarkup, InlineKeyboardButton,
 )
 
-TOKEN = "ВСТАВЬ_СЮДА_ТОКЕН_ОТ_BOTFATHER"
+TOKEN = "9167141619:AAH9mQsKqSHj1yaSteKeZ4JJYoGGnJPgh1I"
 WEBAPP_URL = "https://твой-адрес-хостинга/phone_game.html"
 
 bot = Bot(token=TOKEN)

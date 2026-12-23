@@ -25,9 +25,9 @@ logging.basicConfig(
 )
 
 if not TOKEN:
-    raise SystemExit("❌ BOT_TOKEN не задан! Проверь .env или настройки окружения на bothost")
+    raise SystemExit("BOT_TOKEN is not set")
 if not WEBAPP_URL.startswith("https://"):
-    raise SystemExit("❌ WEBAPP_URL должен начинаться с https:// — проверь .env")
+    raise SystemExit("WEBAPP_URL must start with https://")
 
 bot = Bot(
     token=TOKEN,
@@ -39,8 +39,8 @@ dp = Dispatcher()
 def menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="🎮 Играть", web_app=WebAppInfo(url=WEBAPP_URL))],
-            [InlineKeyboardButton(text="🏆 Как играть", callback_data="help")],
+            [InlineKeyboardButton(text="Играть", web_app=WebAppInfo(url=WEBAPP_URL))],
+            [InlineKeyboardButton(text="Как играть", callback_data="help")],
         ]
     )
 
@@ -48,9 +48,9 @@ def menu_keyboard() -> InlineKeyboardMarkup:
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
     await message.answer(
-        "🎰 <b>Генератор красивых номеров РФ</b>\n\n"
-        "Крути номера, открывай кейсы, собирай телефоны!\n"
-        "Нажимай «Играть» 👇",
+        "Генератор красивых номеров РФ\n\n"
+        "Крути номера, выбивай редкие, открывай кейсы и собирай телефоны.\n"
+        "Нажимай «Играть» ниже.",
         reply_markup=menu_keyboard(),
     )
 
@@ -58,10 +58,10 @@ async def cmd_start(message: Message):
 @dp.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "💰 Крутка стоит 100 ₽ (внутриигровых).\n"
-        "💎 Чем реже номер — тем выше цена продажи.\n"
-        "📦 Кейсы дают телефоны — они повышают удачу.\n"
-        "🏆 Топ лучших номеров — в меню.",
+        "Крутка стоит 100 игровых рублей.\n"
+        "Редкий номер дороже в продаже.\n"
+        "Кейсы дают телефоны — они повышают удачу.\n"
+        "Сложные задания дают баксы для улучшений.",
         reply_markup=menu_keyboard(),
     )
 
@@ -69,8 +69,7 @@ async def cmd_help(message: Message):
 @dp.callback_query()
 async def any_callback(callback):
     await callback.message.answer(
-        "💰 Крутка — 100 ₽. Редкий номер — дорогая продажа.\n"
-        "Удачных круток!",
+        "Крутка — 100 ₽. Удачи!",
         reply_markup=menu_keyboard(),
     )
     await callback.answer()
@@ -79,7 +78,7 @@ async def any_callback(callback):
 @dp.message()
 async def any_message(message: Message):
     await message.answer(
-        "Нажми «Играть», чтобы открыть приложение 👇",
+        "Нажми «Играть», чтобы открыть приложение.",
         reply_markup=menu_keyboard(),
     )
 

@@ -25,7 +25,7 @@ logging.basicConfig(
 )
 
 if not TOKEN:
-    raise SystemExit("❌ BOT_TOKEN не задан! Проверь .env")
+    raise SystemExit("❌ BOT_TOKEN не задан! Проверь .env или настройки окружения на bothost")
 if not WEBAPP_URL.startswith("https://"):
     raise SystemExit("❌ WEBAPP_URL должен начинаться с https:// — проверь .env")
 
@@ -49,12 +49,7 @@ def menu_keyboard() -> InlineKeyboardMarkup:
 async def cmd_start(message: Message):
     await message.answer(
         "🎰 <b>Генератор красивых номеров РФ</b>\n\n"
-        "Крути номера, выбивай редкие:\n"
-        "• 💠 Триплеты — 3 одинаковые подряд\n"
-        "• 🪞 Зеркала — 789·987\n"
-        "• 📶 Ряды — 1234567\n"
-        "• 👑 Джекпот — все цифры одинаковые!\n\n"
-        "📦 Открывай кейсы, собирай телефоны разного качества — они повышают шанс редких номеров.\n"
+        "Крути номера, открывай кейсы, собирай телефоны!\n"
         "Нажимай «Играть» 👇",
         reply_markup=menu_keyboard(),
     )
@@ -63,9 +58,9 @@ async def cmd_start(message: Message):
 @dp.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "💰 Крутка — 100 ₽.\n"
-        "🎁 Кейсы дают телефоны: чем лучше телефон — тем выше удача.\n"
+        "💰 Крутка стоит 100 ₽ (внутриигровых).\n"
         "💎 Чем реже номер — тем выше цена продажи.\n"
+        "📦 Кейсы дают телефоны — они повышают удачу.\n"
         "🏆 Топ лучших номеров — в меню.",
         reply_markup=menu_keyboard(),
     )
@@ -74,7 +69,8 @@ async def cmd_help(message: Message):
 @dp.callback_query()
 async def any_callback(callback):
     await callback.message.answer(
-        "💰 Крутка — 100 ₽. Редкий номер — дорогая продажа.\nУдачных круток!",
+        "💰 Крутка — 100 ₽. Редкий номер — дорогая продажа.\n"
+        "Удачных круток!",
         reply_markup=menu_keyboard(),
     )
     await callback.answer()

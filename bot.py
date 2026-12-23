@@ -1,58 +1,91 @@
-# -*- coding: utf-8 -*-
-"""PhoneGen bot — любая кнопка бота открывает игру."""
-import os, logging, asyncio
-from aiogram import Bot, Dispatcher, types
-from aiogram.filters import Command
-from dotenv import load_dotenv
+import asyncio
+import logging
+import os
+import socket
 
-load_dotenv()
-BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+from aiohttp import web
+from aiogram import Bot, Dispatcher
+from aiogram.filters import CommandStart
+from aiogram.types import (KeyboardButton, ReplyKeyboardMarkup, WebAppInfo,
+                           InlineKeyboardButton, InlineKeyboardMarkup)
+
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
-
-if not WEBAPP_URL:
-    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
-    if render_url:
-        WEBAPP_URL = render_url.rstrip("/") + "/static/index.html"
+PORT = int(os.getenv("PORT", "8080"))
 
 logging.basicConfig(level=logging.INFO)
-bot = Bot(BOT_TOKEN)
-dp = Dispatcher()
+log = logging.getLogger("phonegen")
 
 
-def game_kb() -> types.ReplyKeyboardMarkup:
-    """Все кнопки бота ведут в одно и то же приложение."""
-    rows = [
-        [types.KeyboardButton(text="🎮 Играть", web_app=types.WebAppInfo(url=WEBAPP_URL))],
-        [types.KeyboardButton(text="📦 Инвентарь", web_app=types.WebAppInfo(url=WEBAPP_URL)),
-         types.KeyboardButton(text="🎁 Кейсы", web_app=types.WebAppInfo(url=WEBAPP_URL))],
-        [types.KeyboardButton(text="🏆 Топ", web_app=types.WebAppInfo(url=WEBAPP_URL)),
-         types.KeyboardButton(text="⚙️ Настройки", web_app=types.WebAppInfo(url=WEBAPP_URL))],
-    ]
-    return types.ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+def app_url() -> str:
+    if WEBAPP_URL:
+        return WEBAPP_URL
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+    except Exception:
+        ip = "127.0.0.1"
+    finally:
+        s.close()
+    return "http://%s:%d/static/index.html" % (ip, PORT)
 
 
-@dp.message(Command("start"))
-async def cmd_start(m: types.Message):
-    if not WEBAPP_URL:
-        await m.answer("Задай WEBAPP_URL в .env — адрес страницы игры.")
-        return
-    await m.answer("Нажми любую кнопку — откроется игра. Крутка — тап по экрану.", reply_markup=game_kb())
+URL = app_url()
+WAPP = WebAppInfo(url=URL)
 
 
-@dp.message()
-async def any_message(m: types.Message):
-    """Любое сообщение/кнопка — открываем игру."""
-    if not WEBAPP_URL:
-        await m.answer("Задай WEBAPP_URL в .env — адрес страницы игры.")
-        return
-    await m.answer("Открываю игру 👇", reply_markup=game_kb())
+def main_kb() -> ReplyKeyboardMarkup:
+    rows = []
+    for t in ("Играть", "Инвентарь", "Кейсы", "Топ", "Настройки"):
+        rows.append([KeyboardButton(text=t, web_app=WAPP)])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True, is_persistent=True)
+
+
+async def start_cmd(message, bot: Bot):
+    ik = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Играть", web_app=WAPP)]])
+    await message.answer(
+        "Генератор номеров РФ\nКрутите номера, продавайте их, открывайте кейсы и собирайте телефоны.",
+        reply_markup=ik,
+    )
+    await message.answer("Все кнопки ниже открывают игру.", reply_markup=main_kb())
+
+
+async def any_cmd(message):
+    await message.answer("Открываю игру.", reply_markup=main_kb())
+
+
+def make_app() -> web.Application:
+    app = web.Application()
+
+    async def index(_):
+        return web.FileResponse("static/index.html")
+
+    app.router.add_get("/", index)
+    app.router.add_get("/static/index.html", index)
+    app.router.add_static("/static/", "static")
+    return app
 
 
 async def main():
     if not BOT_TOKEN:
-        raise SystemExit("BOT_TOKEN не задан в .env")
-    await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot)
+        raise SystemExit("Заполните BOT_TOKEN в .env")
+
+    bot = Bot(token=BOT_TOKEN)
+    dp = Dispatcher()
+    dp.message.register(start_cmd, CommandStart())
+    dp.message.register(any_cmd)
+
+    app = make_app()
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    log.info("WebApp: %s", URL)
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await runner.cleanup()
 
 
 if __name__ == "__main__":

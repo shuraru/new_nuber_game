@@ -1,232 +1,193 @@
-# -*- coding: utf-8 -*-
-"""Генератор номеров РФ — бот + веб-сервер в одном файле."""
 import asyncio
 import hashlib
 import hmac
 import json
 import os
-from pathlib import Path
 from urllib.parse import parse_qsl
 
 from aiohttp import web
 from dotenv import load_dotenv
+from aiogram import Bot, Dispatcher, types
+from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
 
-from aiogram import Bot, Dispatcher, F
-from aiogram.filters import CommandStart
-from aiogram.types import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    KeyboardButton,
-    Message,
-    ReplyKeyboardMarkup,
-)
-
-BASE = Path(__file__).resolve().parent
-STATIC_DIR = BASE / "static"
-DATA_FILE = BASE / "data.json"
-
-load_dotenv(BASE / ".env")
+load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 PORT = int(os.getenv("PORT", "3000"))
+DATA_FILE = "data.json"
+STATIC_DIR = "static"
 
-STUB = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
-<title>Генератор номеров РФ</title></head>
-<body style="background:#101b14;color:#e8f5ec;font-family:sans-serif;
-display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
-<div style="text-align:center;padding:20px">
-<h2>Файл static/index.html не найден</h2>
-<p>Залейте архив на хостинг целиком (кнопка «Залить новый архив») и перезапустите контейнер.</p>
-</div></body></html>"""
+players = {}
 
 
-def ensure_static() -> None:
-    STATIC_DIR.mkdir(exist_ok=True)
-    idx = STATIC_DIR / "index.html"
-    if not idx.exists() or idx.stat().st_size < 200:
-        idx.write_text(STUB, encoding="utf-8")
-
-
-def validate_init_data(init_data: str) -> dict | None:
-    """Проверяет подпись Telegram WebApp initData."""
-    if not init_data:
-        return None
+def load_data():
+    global players
     try:
-        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+        if os.path.exists(DATA_FILE):
+            with open(DATA_FILE, "r", encoding="utf-8") as f:
+                players = json.load(f)
+        else:
+            players = {}
+    except Exception:
+        players = {}
+
+
+def save_data():
+    try:
+        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            json.dump(players, f, ensure_ascii=False)
+    except Exception as e:
+        print("save error:", e)
+
+
+WELCOME = (
+    "🎮 Добро пожаловать в «Генератор номеров РФ»!\n\n"
+    "Крути номера телефонов, продавай их, открывай кейсы с редкими телефонами "
+    "и поднимайся в топе игроков.\n\n"
+    "Жми кнопку ниже, чтобы играть!"
+)
+
+bot = None
+dp = Dispatcher()
+
+
+async def any_message(message: types.Message):
+    kb = None
+    if WEBAPP_URL:
+        kb = ReplyKeyboardMarkup(
+            keyboard=[[KeyboardButton(text="🎮 Открыть игру", web_app=WebAppInfo(url=WEBAPP_URL))]],
+            resize_keyboard=True,
+        )
+    try:
+        await message.answer(WELCOME, reply_markup=kb)
+    except Exception as e:
+        print("tg error:", e)
+
+
+def validate_init_data(init_data: str):
+    try:
+        received = dict(parse_qsl(init_data, keep_blank_values=True))
+        hash_value = received.pop("hash", "")
+        check_string = "\n".join(k + "=" + received[k] for k in sorted(received))
+        secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+        calc = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
+        if calc != hash_value:
+            return None
+        user = json.loads(received.get("user", "{}"))
+        uid = user.get("id")
+        if uid is None:
+            return None
+        return {
+            "id": uid,
+            "name": user.get("first_name") or "Игрок",
+            "username": user.get("username", ""),
+        }
     except Exception:
         return None
-    if "hash" not in pairs:
-        return None
-    received_hash = pairs.pop("hash")
-    check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
-    secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
-    calc = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
-    if BOT_TOKEN and not hmac.compare_digest(calc, received_hash):
-        return None
-    try:
-        user = json.loads(pairs.get("user", "{}"))
-    except Exception:
-        user = {}
-    uid = user.get("id")
-    if not uid:
-        return None
-    name = (user.get("first_name") or "").strip() or "Игрок"
-    return {"id": uid, "name": name}
 
 
-def load_db() -> dict:
-    try:
-        return json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return {"users": {}}
+async def index_handler(request):
+    path = os.path.join(STATIC_DIR, "index.html")
+    if not os.path.isfile(path):
+        return web.Response(
+            status=200,
+            text="Файл static/index.html не найден. Залей архив целиком.",
+            content_type="text/html",
+            charset="utf-8",
+        )
+    return web.FileResponse(path)
 
 
-def save_db(db: dict) -> None:
-    DATA_FILE.write_text(json.dumps(db, ensure_ascii=False), encoding="utf-8")
+async def static_handler(request):
+    fname = request.match_info["fname"]
+    if "/" in fname or fname.startswith("."):
+        return web.Response(status=404, text="Не найдено")
+    path = os.path.join(STATIC_DIR, fname)
+    if not os.path.isfile(path):
+        return web.Response(status=404, text="Не найдено: " + fname)
+    return web.FileResponse(path)
 
 
-async def h_index(request: web.Request) -> web.FileResponse:
-    ensure_static()
-    resp = web.FileResponse(STATIC_DIR / "index.html")
-    resp.headers["Content-Type"] = "text/html; charset=utf-8"
-    return resp
-
-
-async def h_auth(request: web.Request) -> web.Response:
+async def api_auth(request):
     try:
         body = await request.json()
     except Exception:
-        return web.json_response({"ok": False, "error": "bad json"}, status=400)
-    info = validate_init_data(str(body.get("initData", "")))
-    if info is None:
-        return web.json_response({"ok": False, "error": "auth"}, status=401)
-    db = load_db()
-    u = db["users"].setdefault(str(info["id"]), {})
-    u["name"] = info["name"]
-    u.setdefault("money", 0)
-    save_db(db)
-    return web.json_response({"ok": True, "id": info["id"], "name": info["name"]})
+        body = {}
+    u = validate_init_data(body.get("initData", "")) if body.get("initData") else None
+    if u is None:
+        return web.json_response({"ok": True, "guest": True, "state": {}})
+    key = str(u["id"])
+    load_data()
+    return web.json_response({"ok": True, "guest": False, "user": u, "state": players.get(key, {})})
 
 
-async def h_state_save(request: web.Request) -> web.Response:
+async def api_save(request):
     try:
         body = await request.json()
     except Exception:
         return web.json_response({"ok": False}, status=400)
-    info = validate_init_data(str(body.get("initData", "")))
-    if info is None:
-        return web.json_response({"ok": False, "error": "auth"}, status=401)
-    data = body.get("data")
-    if not isinstance(data, dict):
-        return web.json_response({"ok": False}, status=400)
-    db = load_db()
-    u = db["users"].setdefault(str(info["id"]), {})
-    u["name"] = info["name"]
-    u["data"] = data
-    u["money"] = int(data.get("money", 0) or 0)
-    u["btc"] = float(data.get("btc", 0) or 0)
-    save_db(db)
+    u = validate_init_data(body.get("initData", "")) if body.get("initData") else None
+    if u is None:
+        return web.json_response({"ok": False, "guest": True})
+    key = str(u["id"])
+    state = body.get("state", {})
+    if isinstance(state, dict):
+        state["name"] = u["name"]
+        state["money"] = max(0, int(state.get("money", 0)))
+        state["btc"] = max(0.0, float(state.get("btc", 0)))
+        players[key] = state
+        save_data()
     return web.json_response({"ok": True})
 
 
-async def h_state_load(request: web.Request) -> web.Response:
-    try:
-        body = await request.json()
-    except Exception:
-        return web.json_response({"ok": False}, status=400)
-    info = validate_init_data(str(body.get("initData", "")))
-    if info is None:
-        return web.json_response({"ok": False, "error": "auth"}, status=401)
-    db = load_db()
-    u = db["users"].get(str(info["id"]), {})
-    return web.json_response({"ok": True, "name": u.get("name", "Игрок"),
-                              "data": u.get("data")})
-
-
-async def h_leaderboard(request: web.Request) -> web.Response:
-    db = load_db()
+async def api_leaderboard(request):
+    load_data()
     rows = []
-    for uid, u in db["users"].items():
-        money = u.get("money", 0)
-        if money > 0:
-            rows.append({"name": u.get("name", "Игрок"), "money": money})
+    for uid, st in players.items():
+        try:
+            money = int(st.get("money", 0))
+        except Exception:
+            money = 0
+        rows.append({"name": st.get("nick") or st.get("name") or "Игрок", "money": money})
     rows.sort(key=lambda r: -r["money"])
     return web.json_response({"ok": True, "top": rows[:20]})
 
 
-async def run_web() -> None:
-    ensure_static()
-    app = web.Application()
-    app.router.add_get("/", h_index)
-    app.router.add_get("/index.html", h_index)
-    app.router.add_static("/static/", STATIC_DIR)
-    app.router.add_post("/api/auth", h_auth)
-    app.router.add_post("/api/state", h_state_save)
-    app.router.add_post("/api/state-load", h_state_load)
-    app.router.add_get("/api/leaderboard", h_leaderboard)
-
-    async def h_404(request: web.Request) -> web.Response:
-        resp = web.Response(status=404)
-        resp.content_type = "text/html"
-        resp.charset = "utf-8"
-        resp.text = "<meta charset='utf-8'>Страница не найдена"
-        return resp
-
-    app.router.add_route("*", "/{tail:.*}", h_404)
+async def make_app():
+    app = web.Application(client_max_size=1024 * 1024)
+    app.router.add_get("/", index_handler)
+    app.router.add_get("/static/{fname}", static_handler)
+    app.router.add_post("/api/auth", api_auth)
+    app.router.add_post("/api/save", api_save)
+    app.router.add_get("/api/leaderboard", api_leaderboard)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
-    print(f"Веб-сервер запущен на порту {PORT}", flush=True)
-    print(f"Ссылка на игру: {WEBAPP_URL or 'не задана (WEBAPP_URL в .env)'}", flush=True)
-    while True:
-        await asyncio.sleep(3600)
+    print("Веб-сервер запущен на порту", PORT)
+    if WEBAPP_URL:
+        print("Ссылка на игру:", WEBAPP_URL)
 
 
-async def run_bot(bot: Bot, dp: Dispatcher) -> None:
-    @dp.message(CommandStart())
-    async def cmd_start(message: Message) -> None:
-        await send_game(message, "Привет! Это «Генератор номеров РФ» — крути номера, продавай и собирай коллекцию.")
-
-    @dp.message(F.text)
-    async def any_text(message: Message) -> None:
-        await send_game(message, "Нажимай на кнопку — игра откроется прямо здесь.")
-
-    async def send_game(message: Message, text: str) -> None:
-        kb_reply = ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text="🎮 Играть")]],
-            resize_keyboard=True,
-        )
-        if WEBAPP_URL:
-            kb_inline = InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="🎮 Открыть игру", url=WEBAPP_URL)
-            ]])
-            await message.answer(text, reply_markup=kb_inline)
-            await message.answer("Игра запускается кнопкой ниже 👇", reply_markup=kb_reply)
-        else:
-            await message.answer(
-                text + "\n\nВеб-ссылка не настроена: пропишите WEBAPP_URL в .env и перезапустите контейнер.",
-                reply_markup=kb_reply,
+async def main():
+    load_data()
+    os.makedirs(STATIC_DIR, exist_ok=True)
+    index_path = os.path.join(STATIC_DIR, "index.html")
+    if not os.path.exists(index_path):
+        with open(index_path, "w", encoding="utf-8") as f:
+            f.write(
+                "<!doctype html><html><head><meta charset='utf-8'>"
+                "<title>Генератор номеров РФ</title></head><body>"
+                "<p style='font-family:sans-serif;color:#ddd;padding:20px'>"
+                "Игра ещё не загружена: файл static/index.html отсутствует. "
+                "Залей архив проекта целиком и перезапусти контейнер.</p></body></html>"
             )
-
-    print("Бот запущен", flush=True)
-    await dp.start_polling(bot)
-
-
-async def main() -> None:
-    ensure_static()
-    if not BOT_TOKEN:
-        print("ВНИМАНИЕ: BOT_TOKEN не задан в .env — работает только веб-сервер.", flush=True)
-        await run_web()
-        return
-    bot = Bot(token=BOT_TOKEN)
-    dp = Dispatcher()
-    asyncio.create_task(run_web())
-    await run_bot(bot, dp)
+    print("Бот запущен" if BOT_TOKEN else "BOT_TOKEN не задан — работает только веб-сервер")
+    tasks = [make_app()]
+    if bot and BOT_TOKEN:
+        tasks.append(dp.start_polling(bot))
+    await asyncio.gather(*tasks)
 
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except (KeyboardInterrupt, SystemExit):
-        pass
+    asyncio.run(main())

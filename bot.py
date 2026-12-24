@@ -1,193 +1,233 @@
-import asyncio
-import hashlib
-import hmac
-import json
+# -*- coding: utf-8 -*-
+"""
+Генератор номеров РФ — бот + веб-сервер в одном файле.
+Запуск: python bot.py
+Файлы: bot.py в корне, static/index.html в папке static, .env рядом.
+"""
+
 import os
-from urllib.parse import parse_qsl
+import sys
+import json
+import hmac
+import hashlib
+import asyncio
+import logging
+import faulthandler
+import traceback
+from pathlib import Path
 
-from aiohttp import web
-from dotenv import load_dotenv
-from aiogram import Bot, Dispatcher, types
-from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except Exception:
+    pass
 
-load_dotenv()
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
-PORT = int(os.getenv("PORT", "3000"))
-DATA_FILE = "data.json"
-STATIC_DIR = "static"
+BOT_TOKEN = (os.getenv("BOT_TOKEN") or "").strip().strip('"').strip("'")
+WEBAPP_URL = (os.getenv("WEBAPP_URL") or "").strip().rstrip("/")
+try:
+    PORT = int((os.getenv("PORT") or "3000").strip() or "3000")
+except ValueError:
+    PORT = 3000
+DATA_DIR = Path(os.getenv("DATA_DIR") or "data")
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-players = {}
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("phonegen")
 
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = DATA_DIR / "data.json"
+CRASH_PATH = DATA_DIR / "crash.log"
 
-def load_data():
-    global players
+# --- фиксация любой причины смерти в crash.log (папка переживает перезапуски) ---
+def _crash(text: str):
     try:
-        if os.path.exists(DATA_FILE):
-            with open(DATA_FILE, "r", encoding="utf-8") as f:
-                players = json.load(f)
-        else:
-            players = {}
+        with open(CRASH_PATH, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
     except Exception:
-        players = {}
+        pass
 
+def _excepthook(t, v, tb):
+    _crash(traceback.format_exception(t, v, tb))
+    sys.__excepthook__(t, v, tb)
+sys.excepthook = _excepthook
+try:
+    faulthandler.enable(open(CRASH_PATH, "a"))
+except Exception:
+    pass
 
-def save_data():
+def _load_db():
     try:
-        with open(DATA_FILE, "w", encoding="utf-8") as f:
-            json.dump(players, f, ensure_ascii=False)
-    except Exception as e:
-        print("save error:", e)
+        with open(DB_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"users": {}}
 
-
-WELCOME = (
-    "🎮 Добро пожаловать в «Генератор номеров РФ»!\n\n"
-    "Крути номера телефонов, продавай их, открывай кейсы с редкими телефонами "
-    "и поднимайся в топе игроков.\n\n"
-    "Жми кнопку ниже, чтобы играть!"
-)
-
-bot = None
-dp = Dispatcher()
-
-
-async def any_message(message: types.Message):
-    kb = None
-    if WEBAPP_URL:
-        kb = ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text="🎮 Открыть игру", web_app=WebAppInfo(url=WEBAPP_URL))]],
-            resize_keyboard=True,
-        )
+def _save_db():
     try:
-        await message.answer(WELCOME, reply_markup=kb)
-    except Exception as e:
-        print("tg error:", e)
+        tmp = DB_PATH.with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(DB, f, ensure_ascii=False)
+        tmp.replace(DB_PATH)
+    except Exception:
+        pass
 
+DB = _load_db()
 
-def validate_init_data(init_data: str):
+def check_init_data(init_data: str) -> bool:
+    """Проверка подписи Telegram Mini App initData."""
+    if not init_data or not BOT_TOKEN:
+        return False
     try:
-        received = dict(parse_qsl(init_data, keep_blank_values=True))
-        hash_value = received.pop("hash", "")
-        check_string = "\n".join(k + "=" + received[k] for k in sorted(received))
+        pairs = sorted(p for p in init_data.split("&") if p and not p.startswith("hash="))
+        data_check = "\n".join(pairs)
         secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
-        calc = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
-        if calc != hash_value:
-            return None
-        user = json.loads(received.get("user", "{}"))
-        uid = user.get("id")
-        if uid is None:
-            return None
-        return {
-            "id": uid,
-            "name": user.get("first_name") or "Игрок",
-            "username": user.get("username", ""),
-        }
+        calc = hmac.new(secret, data_check.encode(), hashlib.sha256).hexdigest()
+        recv = ""
+        for p in init_data.split("&"):
+            if p.startswith("hash="):
+                recv = p[5:]
+        return bool(recv) and calc == recv
     except Exception:
-        return None
+        return False
 
+# ---------------- веб-сервер ----------------
+from aiohttp import web
 
-async def index_handler(request):
-    path = os.path.join(STATIC_DIR, "index.html")
-    if not os.path.isfile(path):
-        return web.Response(
-            status=200,
-            text="Файл static/index.html не найден. Залей архив целиком.",
-            content_type="text/html",
-            charset="utf-8",
-        )
-    return web.FileResponse(path)
+async def h_index(req):
+    path = STATIC_DIR / "index.html"
+    if path.exists():
+        return web.FileResponse(path, headers={
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+        })
+    return web.Response(status=404, text="index.html не найден: положи его в static/",
+                        content_type="text/html", charset="utf-8")
 
+async def h_static(req):
+    name = req.match_info.get("name", "")
+    if name != "index.html":
+        return web.Response(status=404, text="not found")
+    return await h_index(req)
 
-async def static_handler(request):
-    fname = request.match_info["fname"]
-    if "/" in fname or fname.startswith("."):
-        return web.Response(status=404, text="Не найдено")
-    path = os.path.join(STATIC_DIR, fname)
-    if not os.path.isfile(path):
-        return web.Response(status=404, text="Не найдено: " + fname)
-    return web.FileResponse(path)
+async def h_root_info(req):
+    return web.Response(status=200, text="OK", content_type="text/plain", charset="utf-8")
 
-
-async def api_auth(request):
+async def h_save(req):
     try:
-        body = await request.json()
+        body = await req.json()
     except Exception:
-        body = {}
-    u = validate_init_data(body.get("initData", "")) if body.get("initData") else None
-    if u is None:
-        return web.json_response({"ok": True, "guest": True, "state": {}})
-    key = str(u["id"])
-    load_data()
-    return web.json_response({"ok": True, "guest": False, "user": u, "state": players.get(key, {})})
-
-
-async def api_save(request):
+        return web.json_response({"ok": False, "err": "bad json"}, status=400)
+    uid = str(body.get("user") or "").strip()
+    init = body.get("init") or ""
+    if not uid or not check_init_data(init):
+        return web.json_response({"ok": False, "err": "auth"}, status=401)
+    state = body.get("state")
+    if not isinstance(state, dict):
+        return web.json_response({"ok": False, "err": "bad state"}, status=400)
+    score = 0
     try:
-        body = await request.json()
+        score = int(state.get("balance") or 0)
     except Exception:
-        return web.json_response({"ok": False}, status=400)
-    u = validate_init_data(body.get("initData", "")) if body.get("initData") else None
-    if u is None:
-        return web.json_response({"ok": False, "guest": True})
-    key = str(u["id"])
-    state = body.get("state", {})
-    if isinstance(state, dict):
-        state["name"] = u["name"]
-        state["money"] = max(0, int(state.get("money", 0)))
-        state["btc"] = max(0.0, float(state.get("btc", 0)))
-        players[key] = state
-        save_data()
+        pass
+    DB["users"][uid] = {
+        "name": str(body.get("name") or "Игрок")[:40],
+        "state": state,
+        "score": score,
+        "ts": int(time.time()),
+    }
+    _save_db()
     return web.json_response({"ok": True})
 
+async def h_load(req):
+    uid = str(req.query.get("user") or "").strip()
+    init = req.query.get("init") or ""
+    if not uid or not check_init_data(init):
+        return web.json_response({"ok": False, "err": "auth"}, status=401)
+    rec = DB.get("users", {}).get(uid)
+    if rec and isinstance(rec.get("state"), dict):
+        return web.json_response({"ok": True, "state": rec["state"]})
+    return web.json_response({"ok": True, "state": None})
 
-async def api_leaderboard(request):
-    load_data()
-    rows = []
-    for uid, st in players.items():
+async def h_top(req):
+    users = DB.get("users", {})
+    rows = sorted(users.values(), key=lambda r: r.get("score", 0), reverse=True)[:20]
+    return web.json_response({"ok": True, "top": [
+        {"name": r.get("name", "Игрок"), "score": r.get("score", 0)} for r in rows
+    ]})
+
+import time  # noqa: E402
+
+def build_app():
+    app = web.Application(client_max_size=2 * 1024 * 1024)
+    app.router.add_get("/", h_root_info)
+    app.router.add_get("/static/index.html", h_index)
+    app.router.add_get("/static/{name}", h_static)
+    app.router.add_post("/api/save", h_save)
+    app.router.add_get("/api/load", h_load)
+    app.router.add_get("/api/top", h_top)
+    return app
+
+# ---------------- бот ----------------
+async def run_bot():
+    if not BOT_TOKEN:
+        log.info("BOT_TOKEN не задан — работаю только как веб-сервер")
+        await asyncio.Event().wait()
+    while True:
         try:
-            money = int(st.get("money", 0))
-        except Exception:
-            money = 0
-        rows.append({"name": st.get("nick") or st.get("name") or "Игрок", "money": money})
-    rows.sort(key=lambda r: -r["money"])
-    return web.json_response({"ok": True, "top": rows[:20]})
+            from aiogram import Bot, Dispatcher
+            from aiogram.types import Message, WebAppInfo, KeyboardButton, ReplyKeyboardMarkup
+            bot = Bot(BOT_TOKEN)
+            dp = Dispatcher()
+            url = (WEBAPP_URL + "/static/index.html") if WEBAPP_URL else None
+            if url:
+                kb = ReplyKeyboardMarkup(
+                    keyboard=[[KeyboardButton(text="🎲 Открыть игру", web_app=WebAppInfo(url=url))]],
+                    resize_keyboard=True,
+                )
+            else:
+                kb = ReplyKeyboardMarkup(
+                    keyboard=[[KeyboardButton(text="🎲 Открыть игру")]],
+                    resize_keyboard=True,
+                )
 
+            @dp.message()
+            async def on_message(m: Message):
+                try:
+                    await m.answer("Крути номера телефонов! 👇", reply_markup=kb)
+                except Exception as e:
+                    log.error("Не отправил ответ: %s", e)
 
-async def make_app():
-    app = web.Application(client_max_size=1024 * 1024)
-    app.router.add_get("/", index_handler)
-    app.router.add_get("/static/{fname}", static_handler)
-    app.router.add_post("/api/auth", api_auth)
-    app.router.add_post("/api/save", api_save)
-    app.router.add_get("/api/leaderboard", api_leaderboard)
+            await bot.delete_webhook(drop_pending_updates=True)
+            log.info("Бот запущен")
+            await dp.start_polling(bot)
+        except Exception as e:
+            log.error("Ошибка бота (перезапуск через 10 с): %s", e)
+            await asyncio.sleep(10)
+
+async def main():
+    app = build_app()
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
-    print("Веб-сервер запущен на порту", PORT)
-    if WEBAPP_URL:
-        print("Ссылка на игру:", WEBAPP_URL)
+    log.info("Веб-сервер запущен на порту %d", PORT)
+    log.info("Ссылка на игру: %s", WEBAPP_URL or "(WEBAPP_URL не задан в .env)")
 
+    loop = asyncio.get_event_loop()
+    def _ah(loop, ctx):
+        _crash("asyncio: " + "".join(traceback.format_exception(ctx.get("exception", None))))
+    loop.set_exception_handler(_ah)
 
-async def main():
-    load_data()
-    os.makedirs(STATIC_DIR, exist_ok=True)
-    index_path = os.path.join(STATIC_DIR, "index.html")
-    if not os.path.exists(index_path):
-        with open(index_path, "w", encoding="utf-8") as f:
-            f.write(
-                "<!doctype html><html><head><meta charset='utf-8'>"
-                "<title>Генератор номеров РФ</title></head><body>"
-                "<p style='font-family:sans-serif;color:#ddd;padding:20px'>"
-                "Игра ещё не загружена: файл static/index.html отсутствует. "
-                "Залей архив проекта целиком и перезапусти контейнер.</p></body></html>"
-            )
-    print("Бот запущен" if BOT_TOKEN else "BOT_TOKEN не задан — работает только веб-сервер")
-    tasks = [make_app()]
-    if bot and BOT_TOKEN:
-        tasks.append(dp.start_polling(bot))
+    tasks = []
+    if BOT_TOKEN:
+        tasks.append(asyncio.create_task(run_bot()))
+    else:
+        tasks.append(asyncio.create_task(asyncio.Event().wait()))
     await asyncio.gather(*tasks)
 
-
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

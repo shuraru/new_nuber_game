@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ru" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>Генератор номеров РФ</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0d1117;--panel:#161d27;--panel2:#1d2632;--text:#e8eef5;--muted:#8b98a9;--accent:#ff4d5e;--line:#232e3c;--shadow:rgba(0,0,0,.5)}
+[data-theme=carbon]{--bg:#0e0e12;--panel:#181821;--panel2:#22222e;--text:#eceaf4;--muted:#9a94b0;--accent:#7c5cff;--line:#262636}
+[data-theme=forest]{--bg:#0c1310;--panel:#15201a;--panel2:#1d2b22;--text:#e6f2ea;--muted:#8fae9c;--accent:#3ddc84;--line:#24382c}
+[data-theme=sunset]{--bg:#16100d;--panel:#241a14;--panel2:#2f221a;--text:#f5ece4;--muted:#b39b85;--accent:#ff7a45;--line:#3a2b1f}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,'SF Pro Text','Segoe UI',Roboto,sans-serif;
+display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding-top:env(safe-area-inset-top)}
+.topbar{display:flex;align-items:center;gap:10px;padding:12px 14px;flex:0 0 auto}
+.burger{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:20px}
+.balances{margin-left:auto;display:flex;gap:8px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:700;font-variant-numeric:tabular-nums}
+#app{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 14px 90px}
+.screen{display:none}.screen.active{display:block}
+.plate{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 12px;text-align:center;margin-bottom:8px}
+.plate .lbl{color:var(--muted);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px}
+.plate .num{font-size:27px;font-weight:800;font-variant-numeric:tabular-nums;word-break:break-all}
+.plate .cls{margin-top:6px;font-size:14px;color:var(--muted)}
+.plate .cls b{font-weight:700}
+.hint{text-align:center;color:var(--muted);font-size:14px;margin:10px 0 16px}
+.row{display:flex;gap:10px}
+.btn{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:14px 10px;font-size:15px;font-weight:700}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.small{padding:10px;font-size:13px;font-weight:600}
+.btn:disabled{opacity:.45}
+.sellbtn{width:100%;margin-top:10px;display:none}
+.sellbtn.show{display:block}
+.screenhead{display:flex;align-items:center;gap:10px;margin:8px 0 14px}
+.screenhead h2{margin:0;font-size:20px}
+.back{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:8px 14px;font-size:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card .sub{color:var(--muted);font-size:13px;line-height:1.45}
+.card .money{color:var(--text);font-weight:700}
+.tilebtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tilebtns .btn{flex:1;min-width:96px}
+.drawer{position:fixed;top:0;left:0;bottom:0;width:270px;background:var(--panel);border-right:1px solid var(--line);
+z-index:40;transform:translateX(-105%);transition:transform .22s ease;padding:20px 14px;overflow-y:auto}
+.drawer.open{transform:translateX(0)}
+.drawer h3{margin:4px 0 14px;font-size:17px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px 10px;text-align:center;font-weight:700;font-size:14px}
+.dim{position:fixed;inset:0;background:var(--shadow);z-index:30;display:none}
+.dim.show{display:block}
+.modal{position:fixed;inset:0;z-index:50;display:none;align-items:flex-end;justify-content:center}
+.modal.show{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:480px;
+max-height:75%;overflow-y:auto;padding:18px 16px 26px}
+.modal h3{margin:0 0 12px;font-size:18px;text-align:center}
+.tabs{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.tabs .tab{flex:1;text-align:center;padding:12px;font-weight:700;color:var(--muted)}
+.tabs .tab.on{background:var(--accent);color:#fff;border-radius:12px}
+.casewrap{text-align:center;padding:30px 0}
+.casebox{width:170px;height:80px;margin:0 auto 20px;border-radius:12px;background:linear-gradient(160deg,var(--panel2),var(--panel));
+border:2px solid var(--line);box-shadow:0 30px 60px -18px rgba(0,0,0,.7);position:relative}
+.casebox.green{box-shadow:0 30px 60px -18px rgba(60,180,80,.35),0 30px 60px -18px rgba(0,0,0,.7)}
+.casebox.blue{box-shadow:0 30px 60px -18px rgba(60,120,255,.35),0 30px 60px -18px rgba(0,0,0,.7)}
+.casebox:after{content:"";position:absolute;inset:8px;border-radius:8px;border:2px solid var(--line)}
+.chancetitle{color:var(--accent);font-weight:700;margin:12px 0 4px}
+.phone{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.phone .screennum{background:#000;border-radius:12px;padding:16px 8px;text-align:center;margin:10px 0}
+.phone .screennum .n{color:#e8eef5;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;word-break:break-all}
+.phone .screennum .c{color:#6f7c8c;font-size:11px;margin-top:4px}
+.simslot{display:inline-block;padding:3px 10px;border-radius:8px;font-size:12px;font-weight:700}
+.simslot.in{background:rgba(61,220,132,.15);color:#3ddc84}
+.simslot.out{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);
+color:var(--text);padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;z-index:60;opacity:0;pointer-events:none;
+transition:opacity .25s;max-width:86%;text-align:center}
+#toast.show{opacity:1}
+.streak{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
+.day{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 2px;text-align:center;font-size:12px;color:var(--muted)}
+.day.done{border-color:var(--accent);color:var(--text)}
+.day.now{background:var(--accent);color:#fff;border-color:var(--accent)}
+input.txt{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px;font-size:15px}
+.empty{color:var(--muted);text-align:center;padding:30px 10px;font-size:14px}
+.guestnote{background:var(--panel);border:1px dashed var(--line);color:var(--muted);border-radius:12px;padding:10px 12px;font-size:12px;margin-bottom:12px;text-align:center}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="burger" id="burger">☰</button>
+  <div class="balances"><span class="chip" id="rub">1 000 ₽</span><span class="chip" id="btc">0 ₿</span></div>
+</header>
+<main id="app">
+  <section class="screen active" id="scr-spin">
+    <div class="plate" id="plate">
+      <div class="lbl">Твой номер</div>
+      <div class="num" id="num">+7 (___) ___-__-__</div>
+      <div class="cls" id="cls"></div>
+    </div>
+    <div class="hint" id="hint">Тапни по экрану, чтобы крутить · 100 ₽</div>
+    <div class="row">
+      <button class="btn" id="autobtn" disabled>⚡ Авто 🔒</button>
+      <button class="btn" id="invbtn">📦 Инвентарь</button>
+    </div>
+    <button class="btn accent sellbtn" id="sellbtn">💰 Продать</button>
+  </section>
+  <section class="screen" id="scr-inv"><div class="screenhead"><button class="back">←</button><h2>Инвентарь</h2></div><div id="invlist"></div></section>
+  <section class="screen" id="scr-cases"><div class="screenhead"><button class="back">←</button><h2>Кейсы</h2></div><div id="casesbox"></div></section>
+  <section class="screen" id="scr-ward"><div class="screenhead"><button class="back">←</button><h2>Шкаф телефонов</h2></div><div id="wardlist"></div></section>
+  <section class="screen" id="scr-tasks"><div class="screenhead"><button class="back">←</button><h2>Задания</h2></div><div id="tasklist"></div></section>
+  <section class="screen" id="scr-up"><div class="screenhead"><button class="back">←</button><h2>Улучшения</h2></div><div id="uplist"></div></section>
+  <section class="screen" id="scr-top"><div class="screenhead"><button class="back">←</button><h2>Топ</h2></div><div id="toplist"></div></section>
+  <section class="screen" id="scr-cat"><div class="screenhead"><button class="back">←</button><h2>Каталог</h2></div><div id="catlist"></div></section>
+  <section class="screen" id="scr-stat"><div class="screenhead"><button class="back">←</button><h2>Статистика</h2></div><div id="statlist"></div></section>
+  <section class="screen" id="scr-prof"><div class="screenhead"><button class="back">←</button><h2>Профиль</h2></div><div id="profbox"></div></section>
+  <section class="screen" id="scr-set"><div class="screenhead"><button class="back">←</button><h2>Настройки</h2></div><div id="setbox"></div></section>
+</main>
+<div class="dim" id="dim"></div>
+<nav class="drawer" id="drawer">
+  <h3>Меню</h3>
+  <div class="menu">
+    <div class="tile" data-scr="inv">📦<br>Инвентарь</div>
+    <div class="tile" data-scr="cases">🎁<br>Кейсы</div>
+    <div class="tile" data-scr="ward">📱<br>Шкаф</div>
+    <div class="tile" data-scr="tasks">🎯<br>Задания</div>
+    <div class="tile" data-scr="up">⚡<br>Улучшения</div>
+    <div class="tile" data-scr="top">🏆<br>Топ</div>
+    <div class="tile" data-scr="cat">📖<br>Каталог</div>
+    <div class="tile" data-scr="stat">📊<br>Статистика</div>
+    <div class="tile" data-scr="prof">👤<br>Профиль</div>
+    <div class="tile" data-scr="set">⚙️<br>Настройки</div>
+  </div>
+</nav>
+<div class="modal" id="modal"><div class="box" id="modalbox"></div></div>
+<div id="toast"></div>
+<script>
+(function(){
+"use strict";
+var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+try{ if(tg){ tg.ready(); tg.expand(); if(tg.disableVerticalSwipes) tg.disableVerticalSwipes(); if(tg.requestFullscreen) try{tg.requestFullscreen();}catch(e){} } }catch(e){}
+
+var CLASSES={
+ common:{name:'Обычный',color:'#9fb4c7',price:1200,w:70},
+ uncommon:{name:'Необычный',color:'#59d18a',price:6000,w:20},
+ rare:{name:'Редкий',color:'#4fa3ff',price:30000,w:7},
+ epic:{name:'Эпический',color:'#b06cff',price:250000,w:2.4},
+ legend:{name:'Легендарный',color:'#ffb020',price:1800000,w:0.55},
+ jack:{name:'Джекпот',color:'#ff4d5e',price:24000000,w:0.05}
+};
+var ORDER=['common','uncommon','rare','epic','legend','jack'];
+var PHONES={
+ nokia:{name:'Nokia 3310',cls:'common',price:500},
+ c115:{name:'Motorola C115',cls:'common',price:450},
+ siemens:{name:'Siemens A35',cls:'common',price:400},
+ razr:{name:'Motorola RAZR V3',cls:'rare',price:15000},
+ ip4s:{name:'iPhone 4s',cls:'rare',price:25000},
+ ip6:{name:'iPhone 6',cls:'epic',price:90000},
+ ipse:{name:'iPhone SE (1st generation)',cls:'legend',price:500000},
+ ip15:{name:'iPhone 15 Pro Max',cls:'jack',price:5000000}
+};
+var PHONE_KEYS=Object.keys(PHONES);
+var CASES={
+ uncommon:{name:'Необычный кейс',price:7000,min:'uncommon',phoneChance:0.02,simChance:0.05,
+   desc:'Номер не ниже необычного. Есть шанс на сим-карту или телефон.'},
+ rare:{name:'Редкий кейс',price:35000,min:'rare',phoneChance:0.04,simChance:0.06,
+   desc:'Номер не ниже редкого. Есть шанс на сим-карту или телефон.'},
+ epic:{name:'Эпический кейс',price:250000,min:'epic',phoneChance:0.08,simChance:0.08,
+   desc:'Номер не ниже эпического. Повышенный шанс на телефон.'}
+};
+var TASKS=[
+ {id:'spin10',name:'Сделать 10 круток',done:function(s){return s.st.spins>=10;},rew:{rub:1500},txt:'+1 500 ₽'},
+ {id:'case1',name:'Открыть любой кейс',done:function(s){return s.st.cases>=1;},rew:{btc:1},txt:'+1 ₿'},
+ {id:'sell5',name:'Продать 5 номеров',done:function(s){return s.st.sold>=5;},rew:{rub:3000},txt:'+3 000 ₽'}
+];
+var THEMES=[['midnight','Полночь'],['carbon','Графит'],['forest','Лес'],['sunset','Закат']];
+
+var S=null,KEY=null,guest=false,myId=null,myName='Игрок';
+var spinning=false,lastTap=0,autoTimer=null,activeCase='uncommon';
+
+function fresh(){return {rub:1000,btc:0,inv:[],phones:[],sims:[],tclaims:[],
+ up:{cheap:0,auto:0,asell:0,luck:0},streak:{last:'',day:0},
+ st:{spins:0,sold:0,cases:0,best:0,bestCls:'common'},nick:'',theme:'midnight',plate:null};}
+function loadState(){
+ var u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user?tg.initDataUnsafe.user:null;
+ if(u&&u.id){guest=false;myId=u.id;myName=u.first_name||u.username||'Игрок';KEY='pg_'+u.id;
+   try{S=JSON.parse(localStorage.getItem(KEY))||null;}catch(e){S=null;}
+ }else{guest=true;KEY=null;S=null;}
+ if(!S)S=fresh();
+ var d=fresh();for(var k in d){if(S[k]===undefined)S[k]=d[k];}
+ for(var k2 in d.up){if(S.up[k2]===undefined)S.up[k2]=d.up[k2];}
+ for(var k3 in d.st){if(S.st[k3]===undefined)S.st[k3]=d.st[k3];}
+ for(var k4 in d.streak){if(S.streak[k4]===undefined)S.streak[k4]=d.streak[k4];}
+}
+function save(){ if(!guest&&KEY){ try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} } }
+
+function fmt(n){n=Math.round(n);return n.toLocaleString('ru-RU');}
+function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('show');
+ clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove('show');},2200);}
+function haptic(kind){try{if(tg&&tg.HapticFeedback){if(kind==='light')tg.HapticFeedback.selectionChanged();
+ else tg.HapticFeedback.impactOccurred(kind==='heavy'?'heavy':'medium');}}catch(e){}}
+
+function rollClass(){
+ var pool=[['common',70],['uncommon',20],['rare',7],['epic',2.4],['legend',0.55],['jack',0.05]];
+ if(S.up.luck){pool=pool.map(function(p,i){return [p[0],i===0?p[1]*0.85:p[1]*(1+0.05*S.up.luck)];});}
+ var tot=0;pool.forEach(function(p){tot+=p[1];});
+ var r=Math.random()*tot;
+ for(var i=0;i<pool.length;i++){r-=pool[i][1];if(r<=0)return pool[i][0];}
+ return 'common';
+}
+function rollFrom(min){var cls=rollClass();if(ORDER.indexOf(cls)<ORDER.indexOf(min))cls=min;return cls;}
+function genNumber(cls){
+ function D(){return Math.floor(Math.random()*10);}
+ var a=[D(),D(),D(),D(),D(),D(),D(),D(),D(),D()];
+ function rep(n,v){for(var i=0;i<n;i++)a[3+i]=v;}
+ if(cls==='uncommon')rep(2,D());
+ if(cls==='rare'){var v=D();rep(3,v);}
+ if(cls==='epic'){var v2=D();rep(4,v2);}
+ if(cls==='legend'){var v3=D();rep(5,v3);}
+ if(cls==='jack'){var v4=[7,8,9][Math.floor(Math.random()*3)];rep(7,v4);}
+ if(cls==='common'){var ok=true;for(var j=3;j<10;j++)if(a[j]!==a[3])ok=false;
+   if(ok)a[9]=(a[9]+1)%10;}
+ var code=''+a[0]+a[1]+a[2],rest=a.slice(3).join('');
+ return '+7 ('+code+') '+rest.slice(0,3)+'-'+rest.slice(3,5)+'-'+rest.slice(5,7);
+}
+function priceFor(cls){return Math.round(CLASSES[cls].price*(0.9+Math.random()*0.25));}
+function rollPhone(){
+ var pool=[['common',60],['rare',30],['epic',8],['legend',1.7],['jack',0.3]];
+ var tot=0;pool.forEach(function(p){tot+=p[1];});
+ var r=Math.random()*tot,tier='common';
+ for(var i=0;i<pool.length;i++){r-=pool[i][1];if(r<=0){tier=pool[i][0];break;}}
+ var opts=PHONE_KEYS.filter(function(k){return PHONES[k].cls===tier;});
+ if(!opts.length)opts=PHONE_KEYS.filter(function(k){return PHONES[k].cls==='common';});
+ return opts[Math.floor(Math.random()*opts.length)];
+}
+
+function spin(){
+ if(spinning)return;
+ var now=Date.now();if(now-lastTap<400)return;lastTap=now;
+ var cost=S.up.cheap?60:100;
+ if(S.rub<cost){toast('Не хватает ₽ на крутку');return;}
+ S.rub-=cost;spinning=true;haptic('light');renderBal();
+ var plateEl=document.getElementById('num');
+ var iv=setInterval(function(){ if(spinning)plateEl.textContent=genNumber('common'); },55);
+ var finished=false;
+ var finish=function(){
+   if(finished)return;finished=true;
+   clearInterval(iv);spinning=false;
+   var cls=rollClass(),num=genNumber(cls),pr=priceFor(cls);
+   if(S.plate)S.inv.push(S.plate);
+   if(S.up.asell){S.btc=Math.round((S.btc+pr/1e6)*1e4)/1e4;S.plate=null;
+     toast(CLASSES[cls].name+' · автопродажа +'+(pr/1e6).toFixed(4)+' ₿');}
+   else{S.plate={num:num,cls:cls,price:pr};toast(CLASSES[cls].name+' · '+num);}
+   S.st.spins++;if(CLASSES[cls].price>S.st.best){S.st.best=CLASSES[cls].price;S.st.bestCls=cls;updateTop();}
+   haptic(cls==='legend'||cls==='jack'?'heavy':'medium');
+   save();renderAll();
+ };
+ setTimeout(finish,1150);
+ setTimeout(finish,4000);
+}
+function sellPlate(){if(!S.plate)return;S.rub+=S.plate.price;S.st.sold++;
+ toast('Продано за '+fmt(S.plate.price)+' ₽');S.plate=null;save();renderAll();}
+function plateToInv(){if(!S.plate)return;S.inv.push(S.plate);S.plate=null;
+ toast('Номер в инвентаре');save();renderAll();}
+
+function dailyCheck(){
+ var today=new Date().toISOString().slice(0,10);
+ if(S.streak.last===today)return;
+ var yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
+ S.streak.day=(S.streak.last===yest)?Math.min(S.streak.day+1,7):1;
+ S.streak.last=today;
+ if(S.streak.day===7){
+   S.phones.push({id:'ipse',num:null,sim:false});
+   toast('🎉 7 дней подряд — твой iPhone SE (1st gen)!');
+   S.streak.day=0;
+ }else{
+   var rw=[0,500,800,1200,2000,1,3000][S.streak.day];
+   if(S.streak.day===5){S.btc+=1;toast('Ежедневный вход · день 5: +1 ₿');}
+   else{S.rub+=rw;toast('Ежедневный вход · день '+S.streak.day+': +'+fmt(rw)+' ₽');}
+ }
+ save();
+}
+
+function updateTop(){
+ if(guest)return;
+ try{
+   var top=JSON.parse(localStorage.getItem('pg_top')||'[]');
+   top=top.filter(function(e){return e.uid!==myId;});
+   top.push({uid:myId,name:S.nick||myName,best:S.st.best});
+   top.sort(function(a,b){return b.best-a.best;});
+   localStorage.setItem('pg_top',JSON.stringify(top));
+ }catch(e){}
+}
+
+function openCase(key,times){
+ var c=CASES[key],total=c.price*times;
+ if(S.rub<total){toast('Не хватает ₽');return;}
+ S.rub-=total;S.st.cases+=times;
+ var results=[];
+ for(var i=0;i<times;i++){
+   var r=Math.random();
+   if(r<c.phoneChance){var ph=rollPhone();S.phones.push({id:ph,num:null,sim:false});results.push('📱 '+PHONES[ph].name);}
+   else if(r<c.phoneChance+c.simChance){S.sims.push({});results.push('💳 SIM-карта');}
+   else{var cls=rollFrom(c.min),num=genNumber(cls),pr=priceFor(cls);
+     if(S.up.asell){S.btc=Math.round((S.btc+pr/1e6)*1e4)/1e4;results.push(CLASSES[cls].name+' '+num+' → ₿');}
+     else{S.inv.push({num:num,cls:cls,price:pr});results.push(CLASSES[cls].name+' · '+num);}
+   }
+ }
+ haptic('medium');save();renderAll();
+ showCaseResult(c.name,times,results);
+}
+
+function renderBal(){
+ document.getElementById('rub').textContent=fmt(S.rub)+' ₽';
+ document.getElementById('btc').textContent=(S.btc%1===0?S.btc:S.btc.toFixed(4))+' ₿';
+ var cost=S.up.cheap?60:100;
+ document.getElementById('hint').textContent='Тапни по экрану, чтобы крутить · '+cost+' ₽';
+ var ab=document.getElementById('autobtn');
+ if(S.up.auto){ab.disabled=false;ab.textContent=autoTimer?'⚡ Авто вкл':'⚡ Авто выкл';}
+ else{ab.disabled=true;ab.textContent='⚡ Авто 🔒';}
+}
+function renderPlate(){
+ var n=document.getElementById('num'),c=document.getElementById('cls'),sb=document.getElementById('sellbtn');
+ if(S.plate){n.textContent=S.plate.num;n.style.color=CLASSES[S.plate.cls].color;
+   c.innerHTML='Класс: <b style="color:'+CLASSES[S.plate.cls].color+'">'+CLASSES[S.plate.cls].name+'</b>';
+   sb.classList.add('show');sb.textContent='💰 Продать — '+fmt(S.plate.price)+' ₽';}
+ else{n.textContent='+7 (___) ___-__-__';n.style.color='';c.textContent='';sb.classList.remove('show');}
+}
+function renderAll(){renderBal();renderPlate();
+ if(cur==='inv')rInv();if(cur==='cases')rCases();if(cur==='ward')rWard();
+ if(cur==='tasks')rTasks();if(cur==='up')rUp();if(cur==='top')rTop();
+ if(cur==='cat')rCat();if(cur==='stat')rStat();if(cur==='prof')rProf();if(cur==='set')rSet();}
+
+var cur='spin';
+function showScreen(name){
+ cur=name;
+ var list=document.querySelectorAll('.screen');
+ for(var i=0;i<list.length;i++)list[i].classList.remove('active');
+ var el=document.getElementById('scr-'+name);if(el)el.classList.add('active');
+ renderAll();
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function rInv(){
+ var box=document.getElementById('invlist');
+ if(!S.inv.length&&!S.sims.length&&!S.phones.filter(function(p){return false;}).length){
+   box.innerHTML='<div class="empty">Пусто. Крути номера или открывай кейсы.</div>';return;}
+ var h='';
+ if(S.sims.length)h+='<div class="card"><h3>💳 SIM-карты · '+S.sims.length+' шт.</h3><div class="sub">Вставь в телефон в шкафу — +25% к цене продажи номеров.</div></div>';
+ if(!S.inv.length)h+='<div class="empty">Номеров пока нет.</div>';
+ else{S.inv.forEach(function(n,i){
+   h+='<div class="card"><h3 style="color:'+CLASSES[n.cls].color+'">'+esc(n.num)+'</h3>'+
+   '<div class="sub">'+CLASSES[n.cls].name+' · цена <span class="money">'+fmt(n.price)+' ₽</span></div>'+
+   '<div class="tilebtns"><button class="btn small accent" data-sellinv="'+i+'">Продать</button></div></div>';});}
+ box.innerHTML=h;
+ var bs=box.querySelectorAll('[data-sellinv]');
+ for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){var i2=+b.getAttribute('data-sellinv');
+   S.rub+=S.inv[i2].price;S.st.sold++;S.inv.splice(i2,1);haptic('light');save();renderAll();};})(bs[i]);
+}
+
+var caseShown=null;
+function rCases(){
+ var box=document.getElementById('casesbox');
+ var c=CASES[activeCase];
+ var h='<div class="tabs">';
+ ['uncommon','rare','epic'].forEach(function(k){
+   h+='<div class="tab'+(activeCase===k?' on':'')+'" data-tab="'+k+'">'+(k==='uncommon'?'Необычный':k==='rare'?'Редкий':'Эпический')+'</div>';});
+ h+='</div><div class="casewrap"><div class="casebox'+(activeCase==='rare'?' blue':activeCase==='epic'?'':' green')+'"></div></div>';
+ h+='<div class="card" style="text-align:center"><h3>'+esc(c.name)+'</h3><div class="sub">'+esc(c.desc)+'</div>';
+ h+='<div class="chancetitle">Шансы</div><div class="sub">Номер класса «'+CLASSES[c.min].name+'» и выше';
+ h+=' · телефон '+(c.phoneChance*100).toFixed(0)+'% · сим-карта '+(c.simChance*100).toFixed(0)+'%</div>';
+ h+='<div class="tilebtns"><button class="btn small" data-case="1">Открыть — '+fmt(c.price)+' ₽</button>'+
+    '<button class="btn small" data-case="10">×10 — '+fmt(c.price*10)+' ₽</button></div></div>';
+ box.innerHTML=h;
+ var tabs=box.querySelectorAll('[data-tab]');
+ for(var i=0;i<tabs.length;i++)(function(t){t.onclick=function(){activeCase=t.getAttribute('data-tab');rCases();};})(tabs[i]);
+ var bs=box.querySelectorAll('[data-case]');
+ for(var j=0;j<bs.length;j++)(function(b){b.onclick=function(){openCase(activeCase,+b.getAttribute('data-case'));};})(bs[j]);
+}
+function showCaseResult(cname,times,results){
+ var h='<h3>'+esc(cname)+' ×'+times+'</h3>';
+ results.forEach(function(r){h+='<div class="card"><div class="sub" style="font-size:14px">'+esc(r)+'</div></div>';});
+ h+='<div class="tilebtns"><button class="btn accent" id="mclose">Отлично</button></div>';
+ openModal(h);
+ document.getElementById('mclose').onclick=closeModal;
+}
+
+function rWard(){
+ var box=document.getElementById('wardlist');
+ if(!S.phones.length){box.innerHTML='<div class="empty">Телефонов нет. Открывай кейсы — там падают телефоны, а на 7-й день входа даётся iPhone SE.</div>';return;}
+ var h='';
+ S.phones.forEach(function(p,i){
+   var m=PHONES[p.id];
+   h+='<div class="phone"><h3 style="margin:0">'+esc(m.name)+'</h3>'+
+   '<span class="simslot '+(p.sim?'in':'out')+'">'+(p.sim?'💳 SIM установлена (+25%)':'SIM-слот пуст')+'</span>'+
+   '<div class="screennum"><div class="n">'+(p.num?esc(p.num.num):'— — —')+'</div>'+
+   '<div class="c">'+(p.num?CLASSES[p.num.cls].name:'номера нет')+'</div></div>'+
+   '<div class="tilebtns">'+
+   '<button class="btn small" data-wspin="'+i+'">Крутануть</button>'+
+   '<button class="btn small" data-wsim="'+i+'">SIM</button>'+
+   '<button class="btn small" data-wswap="'+i+'">Сменить</button>'+
+   '<button class="btn small" data-wsell="'+i+'">Продать</button></div></div>';
+ });
+ box.innerHTML=h;
+ var q=function(attr,fn){var els=box.querySelectorAll('[data-'+attr+']');
+   for(var k=0;k<els.length;k++)(function(e){e.onclick=function(){fn(+e.getAttribute('data-'+attr));};})(els[k]);};
+ q('wspin',function(i){var p=S.phones[i];
+   if(p.num){S.inv.push(p.num);}
+   var cls=rollClass(),num=genNumber(cls);p.num={num:num,cls:cls,price:priceFor(cls)};
+   S.rub-=(S.rub>=100?100:S.rub);S.st.spins++;haptic('medium');save();renderAll();
+   toast(CLASSES[cls].name+' · '+num);});
+ q('wsim',function(i){var p=S.phones[i];
+   if(p.sim){toast('SIM уже установлена');return;}
+   if(!S.sims.length){toast('SIM-карт нет — выбей из кейса');return;}
+   S.sims.pop();p.sim=true;haptic('light');save();renderAll();toast('SIM вставлена: +25% к цене номеров');});
+ q('wswap',function(i){var p=S.phones[i];
+   if(!S.inv.length){toast('В инвентаре нет номеров');return;}
+   if(p.num)S.inv.push(p.num);
+   p.num=S.inv.pop();haptic('light');save();renderAll();toast('Номер заменён');});
+ q('wsell',function(i){var p=S.phones[i],m=PHONES[p.id];
+   var total=Math.round(m.price*(p.num?1.2:1)*(p.sim?1.1:1));
+   S.rub+=total;if(p.num)S.inv.push(p.num);
+   S.phones.splice(i,1);haptic('medium');save();renderAll();toast('Продан '+m.name+' за '+fmt(total)+' ₽');});
+}
+
+function rTasks(){
+ var box=document.getElementById('tasklist');var h='';
+ TASKS.forEach(function(t){
+   var done=t.done(S),claimed=S.tclaims.indexOf(t.id)>=0;
+   h+='<div class="card"><h3>'+esc(t.name)+'</h3><div class="sub">Награда: '+t.txt+'</div>'+
+   '<div class="tilebtns"><button class="btn small '+(done&&!claimed?'accent':'')+'" data-task="'+t.id+'" '+((!done||claimed)?'disabled':'')+'>'+
+   (claimed?'Забрано':done?'Забрать':'Не выполнено')+'</button></div></div>';
+ });
+ box.innerHTML=h;
+ var bs=box.querySelectorAll('[data-task]');
+ for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){
+   var id=b.getAttribute('data-task');
+   var t=TASKS.filter(function(x){return x.id===id;})[0];
+   if(!t||!t.done(S)||S.tclaims.indexOf(id)>=0)return;
+   S.tclaims.push(id);
+   if(t.rew.rub)S.rub+=t.rew.rub;if(t.rew.btc)S.btc+=t.rew.btc;
+   haptic('medium');save();renderAll();toast('Награда получена: '+t.txt);};})(bs[i]);
+}
+
+function rUp(){
+ var box=document.getElementById('uplist');
+ var ups=[
+  ['cheap','Дешёвые крутки','Крутка 100 ₽ → 60 ₽',3],
+  ['auto','Автокликер','Кнопка «Авто» крутит сама каждые 2 сек',5],
+  ['asell','Автопродажа','Выпавшие номера сразу в ₿',10],
+  ['luck','Удача +5%','Шансы на редкие классы выше (можно купить несколько)',8]
+ ];
+ var h='';
+ ups.forEach(function(u){
+   var bought=S.up[u[0]];
+   var label=(u[0]==='luck'&&bought)?('Уровень '+bought+' · купить ещё'):bought?'Куплено':'Купить — '+u[3]+' ₿';
+   h+='<div class="card"><h3>'+esc(u[1])+'</h3><div class="sub">'+esc(u[2])+'</div>'+
+   '<div class="tilebtns"><button class="btn small '+(!bought?'accent':'')+'" data-up="'+u[0]+'" '+(bought&&u[0]!=='luck'?'disabled':'')+'>'+label+'</button></div></div>';
+ });
+ box.innerHTML=h;
+ var bs=box.querySelectorAll('[data-up]');
+ for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){
+   var id=b.getAttribute('data-up');
+   var u=ups.filter(function(x){return x[0]===id;})[0];
+   if(S.up[id]&&id!=='luck'){toast('Уже куплено');return;}
+   if(S.btc<u[3]){toast('Не хватает ₿');return;}
+   S.btc=Math.round((S.btc-u[3])*1e4)/1e4;S.up[id]++;
+   if(id==='auto'&&autoTimer)toggleAuto(true);
+   haptic('medium');save();renderAll();toast('Улучшение куплено');};})(bs[i]);
+}
+
+function rTop(){
+ var box=document.getElementById('toplist');
+ var top=[];
+ try{top=JSON.parse(localStorage.getItem('pg_top')||'[]');}catch(e){}
+ if(!top.length){box.innerHTML='<div class="empty">Пока никого нет.<br>Сделай первую крутку — и ты в топе.</div>';return;}
+ var h='';
+ top.forEach(function(e,i){
+   h+='<div class="card"><h3>'+(i+1)+'. '+esc(e.name||'Игрок')+'</h3><div class="sub">Лучший номер: '+CLASSES[e.bestCls||'common'].name+' · '+fmt(e.best||0)+' ₽</div></div>';
+ });
+ box.innerHTML=h;
+}
+
+function rCat(){
+ var box=document.getElementById('catlist');var h='<div class="card"><h3>Классы номеров</h3>';
+ ORDER.forEach(function(k){h+='<div class="sub" style="margin:4px 0"><b style="color:'+CLASSES[k].color+'">'+CLASSES[k].name+'</b> — '+fmt(CLASSES[k].price)+' ₽</div>';});
+ h+='</div><div class="card"><h3>Телефоны</h3>';
+ PHONE_KEYS.forEach(function(k){h+='<div class="sub" style="margin:4px 0"><b>'+esc(PHONES[k].name)+'</b> — '+CLASSES[PHONES[k].cls].name+' · '+fmt(PHONES[k].price)+' ₽</div>';});
+ h+='</div><div class="card"><h3>Кейсы</h3>';
+ Object.keys(CASES).forEach(function(k){h+='<div class="sub" style="margin:4px 0"><b>'+esc(CASES[k].name)+'</b> — '+fmt(CASES[k].price)+' ₽</div>';});
+ h+='</div>';
+ box.innerHTML=h;
+}
+
+function rStat(){
+ var box=document.getElementById('statlist');
+ box.innerHTML='<div class="card"><h3>Всего круток</h3><div class="sub">'+fmt(S.st.spins)+'</div></div>'+
+ '<div class="card"><h3>Продано номеров</h3><div class="sub">'+fmt(S.st.sold)+'</div></div>'+
+ '<div class="card"><h3>Открыто кейсов</h3><div class="sub">'+fmt(S.st.cases)+'</div></div>'+
+ '<div class="card"><h3>Лучший номер</h3><div class="sub">'+(S.st.best?CLASSES[S.st.bestCls].name+' · '+fmt(S.st.best)+' ₽':'—')+'</div></div>'+
+ '<div class="card"><h3>Серия входа</h3><div class="sub">День '+S.streak.day+' из 7</div></div>';
+}
+
+function rProf(){
+ var box=document.getElementById('profbox');
+ var who=guest?'Гость (прогресс одноразовый)':'Игрок Telegram';
+ box.innerHTML='<div class="guestnote">'+(guest?'Ты вошёл как гость: вышел — прогресс сгорает. Открой игру из Telegram, чтобы сохраняться.':'Аккаунт Telegram · прогресс сохраняется на этом устройстве')+'</div>'+
+ '<div class="card"><h3>Ник</h3><input class="txt" id="nick" value="'+esc(S.nick||myName)+'" maxlength="24">'+
+ '<div class="tilebtns"><button class="btn small accent" id="nicksave">Сохранить</button></div></div>'+
+ '<div class="card"><h3>'+who+'</h3><div class="sub">Баланс: '+fmt(S.rub)+' ₽ · '+S.btc+' ₿</div></div>';
+ var b=document.getElementById('nicksave');
+ b.onclick=function(){S.nick=document.getElementById('nick').value.trim()||myName;updateTop();save();toast('Ник сохранён');renderAll();};
+}
+
+function rSet(){
+ var box=document.getElementById('setbox');var h='<div class="card"><h3>Тема</h3><div class="menu" style="margin-top:10px">';
+ THEMES.forEach(function(t){h+='<div class="tile'+(S.theme===t[0]?'':' ')+'" data-theme="'+t[0]+'" style="'+(S.theme===t[0]?'border-color:var(--accent)':'')+'">'+t[1]+'</div>';});
+ h+='</div></div><div class="card"><h3>Прогресс</h3><div class="tilebtns"><button class="btn small" id="reset">Сбросить прогресс</button></div></div>';
+ box.innerHTML=h;
+ var ts=box.querySelectorAll('[data-theme]');
+ for(var i=0;i<ts.length;i++)(function(t){t.onclick=function(){
+   S.theme=t.getAttribute('data-theme');document.documentElement.dataset.theme=S.theme;save();toast('Тема изменена');rSet();};})(ts[i]);
+ document.getElementById('reset').onclick=function(){
+   S=fresh();document.documentElement.dataset.theme=S.theme;save();renderAll();showScreen('spin');toast('Прогресс сброшен');};
+}
+
+function openModal(html){document.getElementById('modalbox').innerHTML=html;
+ document.getElementById('modal').classList.add('show');document.getElementById('dim').classList.add('show');}
+function closeModal(){document.getElementById('modal').classList.remove('show');
+ if(cur!=='cases')document.getElementById('dim').classList.remove('show');
+ document.getElementById('drawer').classList.remove('open');}
+document.getElementById('dim').onclick=function(){closeModal();};
+
+function toggleAuto(forceOn){
+ if(!S.up.auto)return;
+ if(autoTimer){clearInterval(autoTimer);autoTimer=null;}
+ else{autoTimer=setInterval(function(){if(!spinning)spin();},2000);}
+ renderBal();
+}
+
+function init(){
+ document.documentElement.dataset.theme=S.theme||'midnight';
+ dailyCheck();
+ document.getElementById('burger').onclick=function(){
+   var d=document.getElementById('drawer');d.classList.toggle('open');
+   document.getElementById('dim').classList.toggle('show',d.classList.contains('open'));};
+ var tiles=document.querySelectorAll('.tile[data-scr]');
+ for(var i=0;i<tiles.length;i++)(function(t){t.onclick=function(){
+   showScreen(t.getAttribute('data-scr'));
+   document.getElementById('drawer').classList.remove('open');
+   document.getElementById('dim').classList.remove('show');};})(tiles[i]);
+ var backs=document.querySelectorAll('.back');
+ for(var j=0;j<backs.length;j++)backs[j].onclick=function(){showScreen('spin');};
+ document.getElementById('invbtn').onclick=function(){showScreen('inv');};
+ document.getElementById('sellbtn').onclick=sellPlate;
+ document.getElementById('plate').onclick=plateToInv;
+ document.getElementById('autobtn').onclick=toggleAuto;
+ document.getElementById('app').addEventListener('pointerdown',function(e){
+   if(e.target.closest('#plate')||e.target.closest('.btn')||e.target.closest('.tile')||e.target.closest('.card'))return;
+   spin();});
+ document.body.addEventListener('pointerdown',function(e){
+   if(e.target.closest('#app')||e.target.closest('#drawer')||e.target.closest('#modal')||e.target.closest('.topbar'))return;
+   spin();});
+ renderAll();
+}
+
+loadState();
+if(tg&&tg.initData){
+ try{
+   fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})})
+   .then(function(r){return r.json();}).then(function(d){
+     if(d&&d.ok&&d.user){myId=d.user.id;myName=d.user.name;
+       guest=false;KEY='pg_'+myId;
+       try{S=JSON.parse(localStorage.getItem(KEY))||null;}catch(e){S=null;}
+       if(!S)S=fresh();
+       var df=fresh();for(var k in df){if(S[k]===undefined)S[k]=df[k];}
+       for(var k2 in df.up){if(S.up[k2]===undefined)S.up[k2]=df.up[k2];}
+       for(var k3 in df.st){if(S.st[k3]===undefined)S.st[k3]=df.st[k3];}
+       for(var k4 in df.streak){if(S.streak[k4]===undefined)S.streak[k4]=df.streak[k4];}
+     }
+     if(!S._inited){S._inited=true;init();}
+   }).catch(function(){if(!S._inited){S._inited=true;init();}});
+ }catch(e){S._inited=true;init();}
+}else{S._inited=true;init();}
+})();
+</script>
+</body>
+</html>

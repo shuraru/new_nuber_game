@@ -1,177 +1,117 @@
 # -*- coding: utf-8 -*-
-"""Генератор номеров РФ — Telegram-бот + мини-приложение."""
-import asyncio
-import hashlib
-import hmac
-import json
-import os
-import urllib.parse
+"""Генератор номеров РФ — Telegram Mini App (восстановленная сборка v15)."""
+import asyncio, logging, os
+from pathlib import Path
 
-from aiohttp import web
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("bot")
+
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart
-from aiogram.types import (
-    InlineKeyboardButton, InlineKeyboardMarkup,
-    KeyboardButton, ReplyKeyboardMarkup, WebAppInfo,
-)
-from dotenv import load_dotenv
+from aiogram.types import (Message, ReplyKeyboardMarkup, KeyboardButton,
+                           InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo)
 
-load_dotenv()
-
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+TOKEN = os.getenv("BOT_TOKEN", "").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
-PORT = int(os.getenv("PORT", "3000"))
+PUBLIC_URL = os.getenv("PUBLIC_URL", "").strip()
+PORT = int(os.getenv("PORT", "8080"))
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-STATIC_DIR = os.path.join(BASE_DIR, "static")
-os.makedirs(STATIC_DIR, exist_ok=True)
-
-FALLBACK_HTML = (
-    "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
-    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-    "<title>Генератор номеров РФ</title>"
-    "<style>body{background:#0d1117;color:#e8eef5;font-family:sans-serif;"
-    "display:flex;align-items:center;justify-content:center;height:100dvh;"
-    "margin:0;text-align:center;padding:24px;box-sizing:border-box}"
-    "div{max-width:420px}</style></head><body><div>"
-    "<h2>Файл static/index.html не найден</h2>"
-    "<p>Бот работает, но страница игры не залилась на хостинг. "
-    "Перезалей архив целиком, включая папку static, и перезапусти контейнер.</p>"
-    "</div></body></html>"
-)
-
+BASE = Path(__file__).resolve().parent
+STATIC_DIR = BASE / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+INDEX = STATIC_DIR / "index.html"
+if not INDEX.exists():
+    INDEX.write_text(
+        "<html><body style='background:#0d1117;color:#fff;font-family:sans-serif;"
+        "display:flex;align-items:center;justify-content:center;height:100vh'>"
+        "<div style='text-align:center'>Файл static/index.html не найден.<br>"
+        "Перезалей архив на хостинг ЦЕЛИКОМ, вместе с папкой static.</div></body></html>",
+        encoding="utf-8")
 
 def game_url() -> str:
-    u = WEBAPP_URL.rstrip("/")
-    if not u:
-        return ""
-    if u.endswith(".html"):
+    u = WEBAPP_URL or PUBLIC_URL
+    if u:
+        if not u.startswith("http"):
+            u = "https://" + u
+        u = u.rstrip("/")
+        if not u.endswith((".html", "/")):
+            u += "/static/index.html"
+        elif u.endswith("/"):
+            u += "static/index.html"
         return u
-    return u + "/static/index.html"
+    return f"https://localhost:{PORT}/static/index.html"
 
+WELCOME = ("🎰 <b>Генератор номеров РФ</b>\n\n"
+           "Крути номера, собирай коллекцию, открывай кейсы и луть телефоны.\n"
+           "Жми кнопку ниже — игра откроется сразу, вход через Telegram автоматический.")
 
-def verify_init_data(init_data: str):
-    """Проверяет подпись initData из Telegram WebApp."""
-    if not init_data or not BOT_TOKEN:
-        return None
-    try:
-        pairs = sorted(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
-        d = dict(pairs)
-        if "hash" not in d:
-            return None
-        check = "\n".join(f"{k}={v}" for k, v in pairs if k != "hash")
-        secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
-        h = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
-        if h != d["hash"]:
-            return None
-        return json.loads(d.get("user", "{}"))
-    except Exception:
-        return None
+def game_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🎮 Открыть игру", web_app=WebAppInfo(url=game_url()))
+    ]])
 
+def menu_kb():
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="🎮 Играть", web_app=WebAppInfo(url=game_url()))]],
+        resize_keyboard=True, is_persistent=True)
 
-async def handle_auth(request):
-    try:
-        data = await request.json()
-    except Exception:
-        data = {}
-    user = verify_init_data(data.get("initData", ""))
-    if user:
-        return web.json_response({
-            "ok": True,
-            "user": {
-                "id": user.get("id"),
-                "name": user.get("first_name") or user.get("username") or "Игрок",
-            },
-        })
-    return web.json_response({"ok": False})
-
-
-async def handle_root(request):
-    raise web.HTTPFound("/static/index.html")
-
-
-async def handle_fallback(request):
-    return web.Response(text=FALLBACK_HTML, content_type="text/html")
-
-
-def build_web_app():
-    app = web.Application()
-    app.router.add_get("/", handle_root)
-    app.router.add_get("/static", handle_fallback)
-    app.router.add_get("/static/", handle_fallback)
-    app.router.add_post("/api/auth", handle_auth)
-    app.router.add_static("/static/", STATIC_DIR)
-    return app
-
-
-bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML)) if BOT_TOKEN else None
 dp = Dispatcher()
 
-def open_kb():
-    u = game_url()
-    if not u:
-        return None
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="🎮 Играть", web_app=WebAppInfo(url=u))]],
-        resize_keyboard=True,
-    )
-
-def open_inline():
-    u = game_url()
-    if not u:
-        return None
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎮 Играть", web_app=WebAppInfo(url=u))]
-    ])
-
-WELCOME = "🎰 <b>Генератор номеров РФ</b>\n\nНажми кнопку, чтобы открыть игру:"
-
-
 @dp.message(CommandStart())
-async def cmd_start(message: types.Message):
+async def cmd_start(m: Message):
     try:
-        await message.answer(WELCOME, reply_markup=open_inline() or open_kb())
-    except Exception:
-        pass
-
+        await m.answer(WELCOME, reply_markup=menu_kb())
+        await m.answer("Нажми кнопку, чтобы открыть игру:", reply_markup=game_kb())
+    except Exception as e:
+        log.exception("start error: %s", e)
 
 @dp.message()
-async def any_message(message: types.Message):
+async def any_message(m: Message):
+    """Любое сообщение в боте открывает игру."""
     try:
-        await message.answer(WELCOME, reply_markup=open_inline() or open_kb())
-    except Exception:
-        pass
+        await m.answer("Нажми кнопку, чтобы открыть игру:", reply_markup=game_kb())
+    except Exception as e:
+        log.exception("msg error: %s", e)
 
+@dp.errors()
+async def on_err(ev):
+    log.exception("handler error: %s", ev.exception)
+    return True
+
+async def serve_static():
+    """Раздаём страницу игры сами — папка static создаётся автоматически."""
+    from aiohttp import web as aw
+    async def idx(req):
+        return aw.FileResponse(INDEX)
+    app = aw.Application()
+    app.router.add_get("/static", idx)
+    app.router.add_get("/static/", idx)
+    app.router.add_get("/static/index.html", idx)
+    app.router.add_get("/", idx)
+    runner = aw.AppRunner(app)
+    await runner.setup()
+    await aw.TCPSite(runner, "0.0.0.0", PORT).start()
+    log.info("Страница игры: http://0.0.0.0:%s/static/index.html", PORT)
 
 async def main():
-    if not BOT_TOKEN:
-        print("!! BOT_TOKEN не задан в .env — бот не запущен, работает только веб-сервер")
-    app = build_web_app()
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, host="0.0.0.0", port=PORT)
-    await site.start()
-    print(f"Веб-сервер запущен на порту {PORT}. Ссылка на игру: {game_url() or '(задай WEBAPP_URL в .env)'}")
-
-    if bot:
-        try:
-            await bot.set_my_commands([
-                types.BotCommand(command="start", description="Открыть игру"),
-            ])
-        except Exception:
-            pass
-        await bot.delete_webhook(drop_pending_updates=False)
-        print("Бот запущен: любая кнопка и любое сообщение ведут в игру")
-        await dp.start_polling(bot)
+    if not TOKEN:
+        log.error("BOT_TOKEN пуст! Заполни .env и перезапусти контейнер.")
+        return
+    bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    url = game_url()
+    if WEBAPP_URL or PUBLIC_URL:
+        log.info("Ссылка на игру: %s", url)
     else:
-        while True:
-            await asyncio.sleep(3600)
-
+        log.warning("WEBAPP_URL не задан — кнопки ведут на локальный адрес. "
+                    "Укажи в .env WEBAPP_URL=https://твой-домен/static/index.html")
+    await serve_static()
+    await bot.delete_webhook(drop_pending_updates=True)
+    await dp.start_polling(bot)
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SystemExit):
         pass

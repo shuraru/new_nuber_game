@@ -1,211 +1,262 @@
 # -*- coding: utf-8 -*-
-# Генератор номеров РФ (телефоны) — сервер: веб-игра + Telegram-бот
-# Только стандартная библиотека: сборка не может упасть на установке зависимостей.
-import os, sys, json, time, hmac, hashlib, threading, urllib.request, urllib.parse
+# Генератор номеров РФ — бот + веб-сервер. Только стандартная библиотека Python.
+import json, os, sys, time, hmac, hashlib, threading, traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import urllib.request, urllib.parse
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(BASE, "data")
+DATA = os.path.join(BASE, 'data')
+STATIC = os.path.join(BASE, 'static')
 os.makedirs(DATA, exist_ok=True)
-USERS_FILE = os.path.join(DATA, "users.json")
-CRASH_FILE = os.path.join(DATA, "crash.log")
 
 def log(msg):
-    print(time.strftime("%Y-%m-%d %H:%M:%S") + " " + str(msg), flush=True)
+    print(time.strftime('%Y-%m-%d %H:%M:%S') + ' ' + str(msg), flush=True)
 
-def crash(msg):
+def crash(err):
     try:
-        with open(CRASH_FILE, "a", encoding="utf-8") as f:
-            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + str(msg) + "\n")
+        with open(os.path.join(DATA, 'crash.log'), 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' ' + err + '\n')
     except Exception:
         pass
 
-def fail(step):
-    import traceback
-    err = traceback.format_exc()
-    crash("=== ОШИБКА [" + step + "] ===\n" + err)
-    lines = err.strip().splitlines()
-    log("ОШИБКА [" + step + "]: " + (lines[-1] if lines else step))
+def load_env():
+    env = {}
+    p = os.path.join(BASE, '.env')
+    try:
+        if os.path.exists(p):
+            with open(p, encoding='utf-8') as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if ln and not ln.startswith('#') and '=' in ln:
+                        k, v = ln.split('=', 1)
+                        env[k.strip()] = v.strip()
+    except Exception:
+        pass
+    for k in ('BOT_TOKEN', 'WEBAPP_URL', 'PORT'):
+        if k in os.environ:
+            env[k] = os.environ[k]
+    return env
 
-def read_env():
-    cfg = {"BOT_TOKEN": "", "WEBAPP_URL": "https://bot-1798018612-8063-haxuvcex.bothost.tech", "PORT": "3000"}
-    envp = os.path.join(BASE, ".env")
-    if os.path.exists(envp):
-        try:
-            for line in open(envp, encoding="utf-8"):
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line: continue
-                k, v = line.split("=", 1)
-                cfg[k.strip()] = v.strip().strip('"').strip("'")
-        except Exception:
-            fail(".env")
-    for k in list(cfg.keys()):
-        if os.environ.get(k): cfg[k] = os.environ[k]
-    return cfg
-
-CFG, TOKEN = {}, ""
+ENV = load_env()
+TOKEN = ENV.get('BOT_TOKEN', '').strip()
+WEBAPP_URL = ENV.get('WEBAPP_URL', '').strip()
 try:
-    CFG = read_env(); TOKEN = CFG.get("BOT_TOKEN", "")
-    if not TOKEN: crash("В .env нет BOT_TOKEN — бот-часть отключена, игра работает")
-except Exception: fail("config")
+    PORT = int(ENV.get('PORT') or 3000)
+except Exception:
+    PORT = 3000
 
+USERS_FILE = os.path.join(DATA, 'users.json')
 LOCK = threading.Lock()
 
 def load_users():
     try:
-        with open(USERS_FILE, encoding="utf-8") as f: return json.load(f)
-    except Exception: return {}
-
-def save_users(d):
-    try:
-        tmp = USERS_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False)
-        os.replace(tmp, USERS_FILE)
-    except Exception: crash("save_users")
-
-def tg_api(method, params=None):
-    if not TOKEN: return None
-    try:
-        url = "https://api.telegram.org/bot" + TOKEN + "/" + method
-        req = urllib.request.Request(url) if params is None else urllib.request.Request(
-            url, data=json.dumps(params).encode(), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=35) as r:
-            return json.loads(r.read().decode())
-    except Exception as e:
-        log("tg_api " + method + ": " + repr(e)); return None
-
-def _user_from_initdata(init_data):
-    try:
-        return json.loads(dict(p.split("=",1) for p in init_data.split("&") if "=" in p).get("user", "{}"))
+        with open(USERS_FILE, encoding='utf-8') as f:
+            return json.load(f)
     except Exception:
         return {}
 
-def verify_initdata(init_data):
+def save_users(u):
+    tmp = USERS_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(u, f, ensure_ascii=False)
+    os.replace(tmp, USERS_FILE)
+
+def default_state():
+    return {'money': 0, 'btc': 0, 'safe': [], 'fav': [], 'phones': [],
+            'up': {'auto': 0, 'luck': 0, 'asell': 0},
+            'stats': {'spins': 0, 'earned': 0, 'best': 0, 'rar': [0, 0, 0, 0, 0, 0]},
+            'tasks': {'day': '', 'done': []},
+            'cal': {'claimed': ''},
+            'alb': {}, 'ach': [], 'theme': 0}
+
+def verify_init_data(init_data):
+    if not init_data or not TOKEN:
+        return None
     try:
-        pairs = sorted(p for p in init_data.split("&") if p and not p.startswith("hash="))
-        secret = hmac.new(b"WebAppData", TOKEN.encode(), hashlib.sha256).digest()
-        h = hmac.new(secret, "\n".join(pairs).encode(), hashlib.sha256).hexdigest()
-        given = dict(p.split("=",1) for p in init_data.split("&") if "=" in p).get("hash","")
-        return hmac.compare_digest(h, given)
+        pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
+        h = pairs.pop('hash', '')
+        if not h:
+            return None
+        dcs = '\n'.join(k + '=' + pairs[k] for k in sorted(pairs))
+        secret = hmac.new(b'WebAppData', TOKEN.encode(), hashlib.sha256).digest()
+        calc = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
+        if calc != h:
+            return None
+        user = json.loads(pairs.get('user', '{}'))
+        if not user.get('id'):
+            return None
+        return user
     except Exception:
-        return False
+        return None
 
-def polling_loop():
-    offset = 0
-    while True:
+class H(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body=b'', ctype='text/html; charset=utf-8'):
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
         try:
-            params = urllib.parse.urlencode({"timeout": 30, "offset": offset,
-                "allowed_updates": json.dumps(["message"])})
-            r = tg_api("getUpdates?" + params)
-            if not r or not r.get("ok"):
-                time.sleep(5); continue
-            for u in r.get("result", []):
-                offset = u["update_id"] + 1
-                msg = u.get("message") or {}
-                chat = (msg.get("chat") or {}).get("id")
-                if not chat: continue
-                kb = {"inline_keyboard": [[{"text": "Открыть игру", "web_app": {"url": CFG.get("WEBAPP_URL","")}}]]}
-                tg_api("sendMessage", {"chat_id": chat, "text": "Генератор номеров РФ — крутите номер и зарабатывайте!",
-                                       "reply_markup": kb})
-        except Exception:
-            fail("polling")
-        time.sleep(1)
-
-def start_polling():
-    if not TOKEN:
-        log("Бот-часть отключена: нет токена в .env"); return
-    me = tg_api("getMe")
-    if me and me.get("ok"):
-        log("Бот запущен: @" + me["result"].get("username", "?"))
-        threading.Thread(target=polling_loop, daemon=True).start()
-    else:
-        log("getMe не ответил — проверьте токен. Игра (веб) работает без бота.")
-
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, fmt, *args):
-        log("%s [%s] %s" % (self.client_address[0], time.strftime("%d/%b/%Y:%H:%M:%S"), fmt % args))
-    def _send(self, code, body, ctype):
-        try:
-            self.send_response(code)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
             self.wfile.write(body)
-        except Exception: pass
-    def _json(self, obj):
-        self._send(200, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        except Exception:
+            pass
+
     def do_GET(self):
         try:
-            if self.path in ("/", "/index.html", "/static/index.html"):
-                p = os.path.join(BASE, "static", "index.html")
-                self._send(200, open(p, "rb").read() if os.path.exists(p) else b"<h1>static/index.html not found</h1>",
-                           "text/html; charset=utf-8")
-            elif self.path == "/api/ping":
-                self._json({"ok": True, "time": int(time.time())})
-            elif self.path == "/api/rating":
-                users = load_users()
-                top = sorted(users.values(), key=lambda u: u.get("earned", 0), reverse=True)[:50]
-                self._json({"ok": True, "top": [{"name": u.get("name","Игрок"), "earned": u.get("earned",0)} for u in top]})
+            path = urllib.parse.urlparse(self.path).path
+            if path in ('/', '/index.html'):
+                p = os.path.join(STATIC, 'index.html')
+            elif path.startswith('/static/'):
+                rel = path[len('/static/'):]
+                p = os.path.normpath(os.path.join(STATIC, rel))
+                if not p.startswith(STATIC):
+                    return self._send(404, b'404')
+            elif path == '/api/rating':
+                with LOCK:
+                    users = load_users()
+                top = sorted(users.values(), key=lambda x: x.get('money', 0), reverse=True)[:50]
+                out = [{'name': u.get('name', 'Игрок'), 'money': u.get('money', 0)} for u in top]
+                return self._send(200, json.dumps(out, ensure_ascii=False).encode(), 'application/json')
+            elif path == '/ping':
+                return self._send(200, b'OK', 'text/plain')
             else:
-                self._send(404, b'{"ok":false}', "application/json")
+                p = os.path.join(STATIC, path.lstrip('/'))
+            if os.path.isfile(p):
+                with open(p, 'rb') as f:
+                    data = f.read()
+                if p.endswith('.html'):
+                    ctype = 'text/html; charset=utf-8'
+                elif p.endswith('.css'):
+                    ctype = 'text/css'
+                elif p.endswith('.js'):
+                    ctype = 'application/javascript'
+                elif p.endswith('.png'):
+                    ctype = 'image/png'
+                elif p.endswith('.jpg') or p.endswith('.jpeg'):
+                    ctype = 'image/jpeg'
+                else:
+                    ctype = 'application/octet-stream'
+                self._send(200, data, ctype)
+            else:
+                self._send(404, b'404 page not found')
         except Exception:
-            fail("GET " + self.path)
-            try: self._send(500, b'{"ok":false}', "application/json")
-            except Exception: pass
+            crash('GET error:\n' + traceback.format_exc())
+            try:
+                self._send(500, b'server error')
+            except Exception:
+                pass
+
     def do_POST(self):
         try:
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            try: data = json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
-            except Exception: data = {}
-            if self.path == "/api/login":
-                if data.get("initData") and TOKEN and verify_initdata(data["initData"]):
-                    usr = _user_from_initdata(data["initData"])
-                    uid = "tg" + str(usr.get("id", 0))
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+            except Exception:
+                n = 0
+            raw = self.rfile.read(n) if n > 0 else b'{}'
+            try:
+                req = json.loads(raw.decode('utf-8'))
+            except Exception:
+                req = {}
+            path = urllib.parse.urlparse(self.path).path
+
+            if path == '/api/init':
+                user = verify_init_data(req.get('initData', ''))
+                if user:
+                    uid = str(user.get('id'))
+                    name = user.get('first_name') or 'Игрок'
                     with LOCK:
                         users = load_users()
-                        u = users.get(uid, {"money": 500, "btc": 0, "earned": 0})
-                        u["name"] = (usr.get("first_name") or "Игрок")[:32]
-                        users[uid] = u; save_users(users)
-                    self._json({"ok": True, "user": u})
-                else:
-                    self._json({"ok": True, "guest": True})
-            elif self.path == "/api/save":
-                if data.get("initData") and TOKEN and verify_initdata(data["initData"]):
-                    usr = _user_from_initdata(data["initData"])
-                    uid = "tg" + str(usr.get("id", 0))
-                    with LOCK:
-                        users = load_users()
-                        users[uid] = {"name": (usr.get("first_name") or data.get("name","Игрок"))[:32],
-                                      "money": int(data.get("money",0)), "btc": int(data.get("btc",0)),
-                                      "earned": int(data.get("earned",0))}
-                        save_users(users)
-                    self._json({"ok": True})
-                else:
-                    self._json({"ok": False, "guest": True})
-            else:
-                self._send(404, b'{"ok":false}', "application/json")
+                        st = users.get(uid)
+                        if not isinstance(st, dict) or 'money' not in st:
+                            st = default_state()
+                            users[uid] = st
+                            save_users(users)
+                    resp = {'ok': True, 'guest': False, 'user': {'id': uid, 'name': name}, 'state': st}
+                    return self._send(200, json.dumps(resp, ensure_ascii=False).encode(), 'application/json')
+                resp = {'ok': True, 'guest': True, 'user': {'id': 'guest', 'name': 'Гость'}, 'state': None}
+                return self._send(200, json.dumps(resp, ensure_ascii=False).encode(), 'application/json')
+
+            if path == '/api/save':
+                user = verify_init_data(req.get('initData', ''))
+                if not user:
+                    return self._send(200, json.dumps({'ok': False, 'guest': True}).encode(), 'application/json')
+                uid = str(user.get('id'))
+                st = req.get('state') or {}
+                st['name'] = user.get('first_name') or 'Игрок'
+                st['money'] = max(0, int(st.get('money', 0) or 0))
+                with LOCK:
+                    users = load_users()
+                    users[uid] = st
+                    save_users(users)
+                return self._send(200, b'{"ok":true}', 'application/json')
+
+            return self._send(404, b'404 page not found')
         except Exception:
-            fail("POST " + self.path)
-            try: self._send(500, b'{"ok":false}', "application/json")
-            except Exception: pass
+            crash('POST error:\n' + traceback.format_exc())
+            try:
+                self._send(500, b'server error')
+            except Exception:
+                pass
+
+def tg_api(method, params):
+    data = json.dumps(params).encode()
+    req = urllib.request.Request(
+        'https://api.telegram.org/bot' + TOKEN + '/' + method,
+        data=data, headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        return json.load(r)
+
+def poll_loop():
+    offset = 0
+    me = None
+    while True:
+        try:
+            me = tg_api('getMe', {})
+            log('Бот запущен: @' + me['result']['username'])
+            break
+        except Exception as e:
+            crash('getMe: ' + repr(e))
+            log('Не удалось подключиться к Telegram, повтор через 5 с: ' + repr(e))
+            time.sleep(5)
+    while True:
+        try:
+            r = tg_api('getUpdates', {'offset': offset, 'timeout': 30})
+            for u in r.get('result', []):
+                offset = max(offset, u['update_id'] + 1)
+                msg = u.get('message') or {}
+                chat_id = (msg.get('chat') or {}).get('id')
+                if chat_id:
+                    btn = {'inline_keyboard': [[{'text': '🎰 Открыть игру', 'web_app': {'url': WEBAPP_URL}}]]}
+                    try:
+                        tg_api('sendMessage', {'chat_id': chat_id,
+                                               'text': 'Нажми кнопку, чтобы открыть игру 👇',
+                                               'reply_markup': btn,
+                                               'disable_web_page_preview': True})
+                    except Exception:
+                        crash('sendMessage:\n' + traceback.format_exc())
+        except Exception:
+            crash('polling:\n' + traceback.format_exc())
+            time.sleep(5)
 
 def main():
-    log("=== СТАРТ ===")
-    log("Python " + sys.version.split()[0])
-    port = int(CFG.get("PORT", "3000"))
-    log("Веб-сервер запущен на порту " + str(port))
-    log("Ссылка на игру: " + CFG.get("WEBAPP_URL", ""))
-    start_polling()
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    log('Веб-сервер запущен на порту ' + str(PORT))
+    log('Ссылка на игру: ' + (WEBAPP_URL or '(не задана в .env)'))
+    srv = ThreadingHTTPServer(('0.0.0.0', PORT), H)
+    srv.daemon_threads = True
+    if TOKEN:
+        threading.Thread(target=poll_loop, daemon=True).start()
+    else:
+        log('BOT_TOKEN не задан — работает только веб-сервер')
+    srv.serve_forever()
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     try:
         main()
-    except SystemExit:
-        raise
-    except BaseException:
-        fail("main"); time.sleep(3)
-        try: main()
-        except BaseException:
-            fail("main-restart"); time.sleep(3)
+    except Exception:
+        crash('FATAL:\n' + traceback.format_exc())
+        print(traceback.format_exc(), flush=True)
+        sys.exit(1)

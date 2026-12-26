@@ -1,200 +1,211 @@
-import os, json, time, hmac, hashlib, asyncio, logging, traceback
-import urllib.parse
-from pathlib import Path
+# -*- coding: utf-8 -*-
+# Генератор номеров РФ (телефоны) — сервер: веб-игра + Telegram-бот
+# Только стандартная библиотека: сборка не может упасть на установке зависимостей.
+import os, sys, json, time, hmac, hashlib, threading, urllib.request, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except Exception:
-    pass
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(BASE, "data")
+os.makedirs(DATA, exist_ok=True)
+USERS_FILE = os.path.join(DATA, "users.json")
+CRASH_FILE = os.path.join(DATA, "crash.log")
 
-from aiohttp import web
-from aiogram import Bot, Dispatcher
-from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
-from aiogram.filters import CommandStart
+def log(msg):
+    print(time.strftime("%Y-%m-%d %H:%M:%S") + " " + str(msg), flush=True)
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-PORT = int(os.getenv("PORT", "3000"))
-WEBAPP_URL = os.getenv("WEBAPP_URL", f"http://localhost:{PORT}").strip()
-DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
-STATIC_DIR = Path(__file__).resolve().parent / "static"
-
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-log = logging.getLogger("phonegen")
-_fh = logging.FileHandler(DATA_DIR / "crash.log", encoding="utf-8")
-_fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-log.addHandler(_fh)
-
-DB_PATH = DATA_DIR / "users.json"
-
-def load_db():
+def crash(msg):
     try:
-        with open(DB_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+        with open(CRASH_FILE, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + str(msg) + "\n")
+    except Exception:
+        pass
+
+def fail(step):
+    import traceback
+    err = traceback.format_exc()
+    crash("=== ОШИБКА [" + step + "] ===\n" + err)
+    lines = err.strip().splitlines()
+    log("ОШИБКА [" + step + "]: " + (lines[-1] if lines else step))
+
+def read_env():
+    cfg = {"BOT_TOKEN": "", "WEBAPP_URL": "https://bot-1798018612-8063-haxuvcex.bothost.tech", "PORT": "3000"}
+    envp = os.path.join(BASE, ".env")
+    if os.path.exists(envp):
+        try:
+            for line in open(envp, encoding="utf-8"):
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line: continue
+                k, v = line.split("=", 1)
+                cfg[k.strip()] = v.strip().strip('"').strip("'")
+        except Exception:
+            fail(".env")
+    for k in list(cfg.keys()):
+        if os.environ.get(k): cfg[k] = os.environ[k]
+    return cfg
+
+CFG, TOKEN = {}, ""
+try:
+    CFG = read_env(); TOKEN = CFG.get("BOT_TOKEN", "")
+    if not TOKEN: crash("В .env нет BOT_TOKEN — бот-часть отключена, игра работает")
+except Exception: fail("config")
+
+LOCK = threading.Lock()
+
+def load_users():
+    try:
+        with open(USERS_FILE, encoding="utf-8") as f: return json.load(f)
+    except Exception: return {}
+
+def save_users(d):
+    try:
+        tmp = USERS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False)
+        os.replace(tmp, USERS_FILE)
+    except Exception: crash("save_users")
+
+def tg_api(method, params=None):
+    if not TOKEN: return None
+    try:
+        url = "https://api.telegram.org/bot" + TOKEN + "/" + method
+        req = urllib.request.Request(url) if params is None else urllib.request.Request(
+            url, data=json.dumps(params).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=35) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        log("tg_api " + method + ": " + repr(e)); return None
+
+def _user_from_initdata(init_data):
+    try:
+        return json.loads(dict(p.split("=",1) for p in init_data.split("&") if "=" in p).get("user", "{}"))
     except Exception:
         return {}
 
-def save_db(db):
-    try:
-        tmp = str(DB_PATH) + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(db, f, ensure_ascii=False)
-        os.replace(tmp, DB_PATH)
-    except Exception as e:
-        log.error("save_db error: %s", e)
-
-DB = load_db()
-SESSIONS = {}
-
-def verify_init_data(init_data, token):
-    if not token:
-        return None
+def verify_initdata(init_data):
     try:
         pairs = sorted(p for p in init_data.split("&") if p and not p.startswith("hash="))
-        dcs = "\n".join(pairs)
-        secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
-        h = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
-        data = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
-        if h != data.get("hash", ""):
-            return None
-        user = json.loads(data.get("user", "{}"))
-        uid = user.get("id")
-        if not uid:
-            return None
-        name = user.get("first_name") or user.get("username") or "Игрок"
-        return {"id": str(uid), "name": name}
-    except Exception as e:
-        log.error("verify_init_data: %s", e)
-        return None
-
-def auth_token_for(uid):
-    return hashlib.sha256((str(uid) + ":" + BOT_TOKEN).encode()).hexdigest()[:40]
-
-async def api_auth(request):
-    try:
-        body = await request.json()
+        secret = hmac.new(b"WebAppData", TOKEN.encode(), hashlib.sha256).digest()
+        h = hmac.new(secret, "\n".join(pairs).encode(), hashlib.sha256).hexdigest()
+        given = dict(p.split("=",1) for p in init_data.split("&") if "=" in p).get("hash","")
+        return hmac.compare_digest(h, given)
     except Exception:
-        return web.json_response({"ok": False, "error": "bad json"}, status=400)
-    user = verify_init_data(body.get("initData", ""), BOT_TOKEN)
-    if not user:
-        return web.json_response({"ok": False, "error": "auth"}, status=401)
-    token = auth_token_for(user["id"])
-    SESSIONS[token] = user["id"]
-    rec = DB.setdefault(user["id"], {"name": user["name"], "earned": 0, "spins": 0, "state": None})
-    rec["name"] = user["name"]
-    save_db(DB)
-    return web.json_response({"ok": True, "token": token, "user": {"id": user["id"], "name": user["name"]}})
+        return False
 
-def get_uid(request):
-    h = request.headers.get("Authorization", "")
-    if not h.startswith("Bearer "):
-        return None
-    token = h[7:]
-    return SESSIONS.get(token)
-
-async def api_state_get(request):
-    uid = get_uid(request)
-    if not uid:
-        return web.json_response({"ok": False, "error": "auth"}, status=401)
-    rec = DB.get(uid) or {}
-    return web.json_response({"ok": True, "state": rec.get("state"), "earned": rec.get("earned", 0), "spins": rec.get("spins", 0)})
-
-async def api_state_post(request):
-    uid = get_uid(request)
-    if not uid:
-        return web.json_response({"ok": False, "error": "auth"}, status=401)
-    try:
-        body = await request.json()
-    except Exception:
-        return web.json_response({"ok": False, "error": "bad json"}, status=400)
-    rec = DB.setdefault(uid, {"name": "Игрок", "earned": 0, "spins": 0, "state": None})
-    rec["state"] = body.get("state")
-    try:
-        rec["earned"] = max(rec.get("earned", 0), int(body.get("earned", 0)))
-        rec["spins"] = max(rec.get("spins", 0), int(body.get("spins", 0)))
-    except Exception:
-        pass
-    save_db(DB)
-    return web.json_response({"ok": True})
-
-async def api_leaderboard(request):
-    items = sorted(
-        ({"name": r.get("name", "Игрок"), "earned": r.get("earned", 0), "spins": r.get("spins", 0)} for r in DB.values()),
-        key=lambda x: x.get("earned", 0), reverse=True)[:50]
-    return web.json_response({"ok": True, "items": items})
-
-async def hello(request):
-    return web.Response(text="OK", content_type="text/plain")
-
-async def robots(request):
-    return web.Response(text="", status=204)
-
-async def index(request):
-    p = STATIC_DIR / "index.html"
-    if p.exists():
-        return web.FileResponse(p)
-    return web.Response(text="index.html не найден в папке static", status=404, content_type="text/plain", charset="utf-8")
-
-async def static_files(request):
-    name = request.match_info.get("name", "")
-    p = (STATIC_DIR / name).resolve()
-    if not str(p).startswith(str(STATIC_DIR.resolve())) or not p.is_file():
-        raise web.HTTPNotFound()
-    return web.FileResponse(p)
-
-def make_app():
-    app = web.Application(client_max_size=2 * 1024 * 1024)
-    app.router.add_get("/", index)
-    app.router.add_get("/robots.txt", robots)
-    app.router.add_get("/favicon.ico", robots)
-    app.router.add_get("/static/{name}", static_files)
-    app.router.add_post("/api/auth", api_auth)
-    app.router.add_get("/api/state", api_state_get)
-    app.router.add_post("/api/state", api_state_post)
-    app.router.add_get("/api/leaderboard", api_leaderboard)
-    return app
-
-dp = Dispatcher()
-bot = None
-
-@dp.message(CommandStart())
-async def cmd_start(m: Message):
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="🎰 Открыть игру", web_app=WebAppInfo(url=WEBAPP_URL))
-    ]])
-    try:
-        await m.answer("🎁 Генератор номеров РФ\n\nТапай — крутится номер телефона, продавай редкие и открывай кейсы с телефонами!", reply_markup=kb)
-    except Exception as e:
-        log.error("answer error: %s", e)
-
-async def polling_loop():
-    global bot
-    bot = Bot(BOT_TOKEN)
+def polling_loop():
+    offset = 0
     while True:
         try:
-            me = await bot.get_me()
-            log.info("Бот запущен")
-            log.info("Start polling for @%s", me.username)
-            await dp.start_polling(bot, handle_signals=False)
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            log.error("Polling error: %s\n%s", e, traceback.format_exc())
-            await asyncio.sleep(5)
+            params = urllib.parse.urlencode({"timeout": 30, "offset": offset,
+                "allowed_updates": json.dumps(["message"])})
+            r = tg_api("getUpdates?" + params)
+            if not r or not r.get("ok"):
+                time.sleep(5); continue
+            for u in r.get("result", []):
+                offset = u["update_id"] + 1
+                msg = u.get("message") or {}
+                chat = (msg.get("chat") or {}).get("id")
+                if not chat: continue
+                kb = {"inline_keyboard": [[{"text": "Открыть игру", "web_app": {"url": CFG.get("WEBAPP_URL","")}}]]}
+                tg_api("sendMessage", {"chat_id": chat, "text": "Генератор номеров РФ — крутите номер и зарабатывайте!",
+                                       "reply_markup": kb})
+        except Exception:
+            fail("polling")
+        time.sleep(1)
 
-async def main():
-    app = make_app()
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, "0.0.0.0", PORT)
-    await site.start()
-    log.info("Веб-сервер запущен на порту %s", PORT)
-    log.info("Ссылка на игру: %s", WEBAPP_URL)
-    if not BOT_TOKEN:
-        log.error("BOT_TOKEN не задан в .env — бот не запустится, веб-сервер работает")
-        await asyncio.Event().wait()
-    await polling_loop()
+def start_polling():
+    if not TOKEN:
+        log("Бот-часть отключена: нет токена в .env"); return
+    me = tg_api("getMe")
+    if me and me.get("ok"):
+        log("Бот запущен: @" + me["result"].get("username", "?"))
+        threading.Thread(target=polling_loop, daemon=True).start()
+    else:
+        log("getMe не ответил — проверьте токен. Игра (веб) работает без бота.")
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        log("%s [%s] %s" % (self.client_address[0], time.strftime("%d/%b/%Y:%H:%M:%S"), fmt % args))
+    def _send(self, code, body, ctype):
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        except Exception: pass
+    def _json(self, obj):
+        self._send(200, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+    def do_GET(self):
+        try:
+            if self.path in ("/", "/index.html", "/static/index.html"):
+                p = os.path.join(BASE, "static", "index.html")
+                self._send(200, open(p, "rb").read() if os.path.exists(p) else b"<h1>static/index.html not found</h1>",
+                           "text/html; charset=utf-8")
+            elif self.path == "/api/ping":
+                self._json({"ok": True, "time": int(time.time())})
+            elif self.path == "/api/rating":
+                users = load_users()
+                top = sorted(users.values(), key=lambda u: u.get("earned", 0), reverse=True)[:50]
+                self._json({"ok": True, "top": [{"name": u.get("name","Игрок"), "earned": u.get("earned",0)} for u in top]})
+            else:
+                self._send(404, b'{"ok":false}', "application/json")
+        except Exception:
+            fail("GET " + self.path)
+            try: self._send(500, b'{"ok":false}', "application/json")
+            except Exception: pass
+    def do_POST(self):
+        try:
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            try: data = json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
+            except Exception: data = {}
+            if self.path == "/api/login":
+                if data.get("initData") and TOKEN and verify_initdata(data["initData"]):
+                    usr = _user_from_initdata(data["initData"])
+                    uid = "tg" + str(usr.get("id", 0))
+                    with LOCK:
+                        users = load_users()
+                        u = users.get(uid, {"money": 500, "btc": 0, "earned": 0})
+                        u["name"] = (usr.get("first_name") or "Игрок")[:32]
+                        users[uid] = u; save_users(users)
+                    self._json({"ok": True, "user": u})
+                else:
+                    self._json({"ok": True, "guest": True})
+            elif self.path == "/api/save":
+                if data.get("initData") and TOKEN and verify_initdata(data["initData"]):
+                    usr = _user_from_initdata(data["initData"])
+                    uid = "tg" + str(usr.get("id", 0))
+                    with LOCK:
+                        users = load_users()
+                        users[uid] = {"name": (usr.get("first_name") or data.get("name","Игрок"))[:32],
+                                      "money": int(data.get("money",0)), "btc": int(data.get("btc",0)),
+                                      "earned": int(data.get("earned",0))}
+                        save_users(users)
+                    self._json({"ok": True})
+                else:
+                    self._json({"ok": False, "guest": True})
+            else:
+                self._send(404, b'{"ok":false}', "application/json")
+        except Exception:
+            fail("POST " + self.path)
+            try: self._send(500, b'{"ok":false}', "application/json")
+            except Exception: pass
+
+def main():
+    log("=== СТАРТ ===")
+    log("Python " + sys.version.split()[0])
+    port = int(CFG.get("PORT", "3000"))
+    log("Веб-сервер запущен на порту " + str(port))
+    log("Ссылка на игру: " + CFG.get("WEBAPP_URL", ""))
+    start_polling()
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        fail("main"); time.sleep(3)
+        try: main()
+        except BaseException:
+            fail("main-restart"); time.sleep(3)
